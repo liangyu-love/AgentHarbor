@@ -47,7 +47,7 @@ import {
   useCustomBackground,
 } from "@/hooks/use-custom-background";
 import { isAppRoute, type Route } from "@/types/navigation";
-import "./lib/i18n";
+import { changeAppLanguage } from "./lib/i18n";
 import { queryKeys } from "@/lib/query-keys";
 import { storageKeys } from "@/lib/storage-keys";
 
@@ -232,8 +232,7 @@ function MainApp() {
             setAccent={setAccent}
             language={i18n.language}
             setLanguage={(lang) => {
-              i18n.changeLanguage(lang);
-              localStorage.setItem(storageKeys.language, lang);
+              void changeAppLanguage(lang).then((next) => localStorage.setItem(storageKeys.language, next));
             }}
             refreshInterval={refreshInterval}
             setRefreshInterval={setRefreshInterval}

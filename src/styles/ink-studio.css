@@ -141,13 +141,12 @@
 .dark .ink-generate-button:hover:not(:disabled) { background: #a32f2d; }
 
 @media (prefers-reduced-motion: reduce) {
-  .glow-card-aurora,
-  .glow-card-edge,
   .animate-ink-mist,
   .animate-ink-bloom,
   .animate-liquid-gold {
     animation: none !important;
   }
+  .ink-generate-button { transition: none; }
 }
 
 /* 水墨表单下拉 (Ink Wash Select) */

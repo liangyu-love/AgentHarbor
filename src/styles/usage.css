@@ -42,7 +42,6 @@
 .usage-card-title { display: flex; min-width: 0; flex-direction: column; }
 .usage-card-title h3 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.015em; }
 .usage-card-title p { color: hsl(var(--muted-foreground)); font-size: 0.72rem; }
-.usage-segments { padding: 0.2rem; border-radius: 0.8rem; background: hsl(var(--muted) / 0.7); }
 .usage-readout { display: flex; min-height: 2.75rem; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1rem; }
 .usage-readout-when { color: hsl(var(--muted-foreground)); font-size: 0.74rem; font-weight: 600; }
 .usage-readout-value { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.03em; }

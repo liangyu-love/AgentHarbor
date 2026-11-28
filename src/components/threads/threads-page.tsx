@@ -18,6 +18,7 @@ import { useThreadList } from "@/components/threads/use-thread-list";
 import { formatInvokeError } from "@/lib/invoke-error";
 import { storageKeys } from "@/lib/storage-keys";
 import type { ConversationSource } from "@/types/threads";
+import "@/styles/threads.css";
 
 export function ThreadsPage() {
   const restoreSourceFocus = useRef(false);

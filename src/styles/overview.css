@@ -276,7 +276,6 @@
   .overview-system-summary { animation: none; }
   .overview-shell button, .overview-shell button svg, .overview-quick-icon { transition-duration: 0.01ms !important; }
   .overview-shell .animate-spin { animation: none; }
-  .ink-generate-button { transition: none; }
 }
 
 /* Local data map: one row per client directory. */

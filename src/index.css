@@ -424,3 +424,11 @@ textarea,
 }
 
 
+
+/* Shared with the usage page and the image gallery. */
+.usage-segments { padding: 0.2rem; border-radius: 0.8rem; background: hsl(var(--muted) / 0.7); }
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-card-aurora,
+  .glow-card-edge { animation: none !important; }
+}

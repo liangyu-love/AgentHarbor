@@ -11,6 +11,7 @@ import { useImageGallery } from "./use-image-gallery";
 import { useReferenceIntake } from "./use-reference-intake";
 import { WorkbenchHeader } from "./workbench-header";
 import { MAX_REFERENCES, fileToDataUrl, type ReferenceImage } from "./workbench-types";
+import "@/styles/ink-studio.css";
 
 export function ImageWorkbenchPage() {
   const pageActive = useContext(PageActiveContext);

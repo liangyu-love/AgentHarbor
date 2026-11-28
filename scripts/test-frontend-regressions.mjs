@@ -18,6 +18,7 @@ import { mkdir, readFile, readdir, stat } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readBuiltCss } from "./build-css.mjs";
 import { testAccountThreadNavigation } from "./test-account-thread-navigation.mjs";
 import { testSidebarCapsule } from "./test-sidebar-capsule.mjs";
 import { testScrollPaging } from "./test-scroll-paging.mjs";
@@ -66,16 +67,10 @@ if (!playwright?.chromium) {
 const esbuild = require(require.resolve("esbuild", { paths: [require.resolve("vite")] }));
 const fixture = await readFile(path.join(root, "scripts/fixtures/frontend-regressions.tsx"), "utf8");
 const bundle = await esbuild.build({ stdin: { contents: fixture, loader: "tsx", resolveDir: root },
-  bundle: true, write: false, format: "iife", platform: "browser", loader: { ".svg": "dataurl" }, alias: { "@": path.join(root, "src") },
+  bundle: true, write: false, format: "iife", platform: "browser", loader: { ".svg": "dataurl", ".css": "empty" }, alias: { "@": path.join(root, "src") },
   // The IIFE bundle has no import.meta; asset URLs resolve against the fixture origin.
   define: { "process.env.NODE_ENV": '"production"', "import.meta.url": '"http://127.0.0.1/fixture.js"' } });
-const assets = path.join(root, "dist/assets");
-let cssFiles;
-try { cssFiles = (await readdir(assets)).filter(name => name.endsWith(".css")); } catch { cssFiles = []; }
-if (!cssFiles.length) throw new Error("Build CSS is missing. Run npm run build before the frontend regressions.");
-const cssEntries = await Promise.all(cssFiles.map(async name => ({ name, modified: (await stat(path.join(assets, name))).mtimeMs })));
-cssEntries.sort((a, b) => b.modified - a.modified);
-const css = await readFile(path.join(assets, cssEntries[0].name), "utf8");
+const css = await readBuiltCss(root);
 const server = http.createServer((request, response) => {
   if (request.url === "/fixture.js") {
     response.setHeader("Content-Type", "text/javascript"); response.end(bundle.outputFiles[0].text);

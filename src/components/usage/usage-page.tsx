@@ -21,6 +21,7 @@ import { UsageKpis } from "./usage-kpis";
 import { UsageRankings } from "./usage-rankings";
 import { UsageRequests } from "./usage-requests";
 import { UsageSegments } from "./usage-segments";
+import "@/styles/usage.css";
 
 const RANGES = ["today", "week", "month"] as const;
 const METRICS = ["cost", "tokens"] as const;

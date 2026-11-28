@@ -21,6 +21,7 @@ import { ClientGlyph } from "@/components/newapi/configuration-shortcuts";
 import { CLIENTS, useRoutingLinks, type Client, type Link } from "@/components/newapi/use-routing-links";
 import { formatTokenCount } from "@/components/threads/thread-utils";
 import { useFold } from "@/hooks/use-fold";
+import "@/styles/overview.css";
 
 /** A client's key files as small status tags; hovering shows the full path. */
 function KeyFiles({ group, name }: { group?: ClientFiles; name: string }) {

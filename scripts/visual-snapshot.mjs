@@ -5,6 +5,7 @@
 import { createRequire } from "node:module";
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import http from "node:http";
+import { readBuiltCss } from "./build-css.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -142,14 +143,9 @@ const THEMES = ["light", "dark"];
 
 const fixture = await readFile(path.join(root, "scripts/fixtures/frontend-regressions.tsx"), "utf8");
 const bundle = await esbuild.build({ stdin: { contents: fixture, loader: "tsx", resolveDir: root },
-  bundle: true, write: false, format: "iife", platform: "browser", alias: { "@": path.join(root, "src") },
+  bundle: true, write: false, format: "iife", platform: "browser", loader: { ".css": "empty" }, alias: { "@": path.join(root, "src") },
   define: { "process.env.NODE_ENV": '"production"' } });
-const assets = path.join(root, "dist/assets");
-const cssEntries = await Promise.all((await readdir(assets)).filter(name => name.endsWith(".css"))
-  .map(async name => ({ name, modified: (await stat(path.join(assets, name))).mtimeMs })));
-if (!cssEntries.length) throw new Error("Build CSS is missing. Run pnpm build first.");
-cssEntries.sort((a, b) => b.modified - a.modified);
-const css = await readFile(path.join(assets, cssEntries[0].name), "utf8");
+const css = await readBuiltCss(root);
 
 const server = http.createServer((request, response) => {
   if (request.url === "/fixture.js") {

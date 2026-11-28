@@ -46,6 +46,8 @@ import type { ThreadSummary } from "@/types/threads";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import i18n from "@/lib/i18n";
+import zhLocale from "@/locales/zh.json";
+import enLocale from "@/locales/en.json";
 import { errorKey, errorMessage, formatInvokeError } from "@/lib/invoke-error";
 import { claudeOneMDefaults, clientDefaults } from "@/lib/client-config";
 import { mergeModelCatalog } from "@/lib/provider-models";
@@ -53,6 +55,9 @@ import { shrinkReference } from "@/components/image-workbench/prompt-assist";
 import { darkScrimFloor } from "@/lib/wallpaper-contrast";
 import { installFileDropGuard } from "@/lib/file-drop-guard";
 
+// The app loads locales lazily; the harness needs both synchronously for its labels.
+i18n.addResourceBundle("zh", "translation", zhLocale, true, true);
+i18n.addResourceBundle("en", "translation", enLocale, true, true);
 const realBalanceQuery = api.providers.queryBalance;
 const controls = window as any;
 controls.__TAURI_INTERNALS__ = {};
