@@ -274,7 +274,7 @@ export async function testImageAssist({ page, reset, captureDir }) {
 
   // Ctrl and Shift pick several; dragging one of them onto a group tab moves them all.
   await library.getByRole("tab", { name: /^背景/ }).click();
-  await pictureButton("街道").click({ modifiers: ["Control"] });
+  await pictureButton("街道").click({ modifiers: ["ControlOrMeta"] });
   await pictureButton("连衣裙").click({ modifiers: ["Shift"] });
   const picked = library.locator("[data-material-selection]");
   await picked.getByText("已选 3 张", { exact: false }).waitFor();
@@ -295,12 +295,12 @@ export async function testImageAssist({ page, reset, captureDir }) {
 
   // The picked pictures are deleted together, and Escape lets go of a pick.
   await library.getByRole("tab", { name: /^人物/ }).click();
-  await pictureButton("短发女生").click({ modifiers: ["Control"] });
+  await pictureButton("短发女生").click({ modifiers: ["ControlOrMeta"] });
   await picked.waitFor();
   await page.keyboard.press("Escape");
   await picked.waitFor({ state: "detached" });
-  await pictureButton("街道").click({ modifiers: ["Control"] });
-  await pictureButton("连衣裙").click({ modifiers: ["Control"] });
+  await pictureButton("街道").click({ modifiers: ["ControlOrMeta"] });
+  await pictureButton("连衣裙").click({ modifiers: ["ControlOrMeta"] });
   await picked.getByRole("button", { name: "删除" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "删除 2 张" }).click();
   await eventually(async () => assert.deepEqual(await groupsNow(), { 人物: ["短发女生"], 背景: ["夜景"] }));

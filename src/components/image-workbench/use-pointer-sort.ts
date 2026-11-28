@@ -59,6 +59,8 @@ export function usePointerSort({ onMove, disabled = false, scrollRef }: {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
       if (disabled || event.button !== 0) return;
       event.currentTarget.setPointerCapture(event.pointerId);
+      // A drag whose release never arrived must not leak into this one.
+      if (dragRef.current) updateDrag(null);
       press.current = { index, x: event.clientX, y: event.clientY, pointerId: event.pointerId };
     },
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
@@ -81,9 +83,9 @@ export function usePointerSort({ onMove, disabled = false, scrollRef }: {
       finish();
     },
     onPointerCancel: finish,
-    onLostPointerCapture: () => {
-      if (!dragRef.current) press.current = null;
-    },
+    // Capture is lost after the release, or mid-drag when a re-render moves the handle;
+    // either way the release will not reach this handle, so end the drag without moving.
+    onLostPointerCapture: finish,
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
       if (disabled || !event.altKey) return;
       const step = event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1

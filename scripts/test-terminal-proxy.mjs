@@ -85,8 +85,11 @@ export async function testTerminalProxy({ page, reset, captureDir }) {
   await page.waitForFunction(() => window.review.terminalSetCalls.length === 1);
   await page.keyboard.press("Escape");
   await eventually(async () => assert.equal(await dialog().count(), 1));
-  assert.equal(await url().isDisabled(), true);
-  assert.equal(await dialog().getByRole("button", { name: "取消", exact: true }).isDisabled(), true);
+  // The pending state renders a tick after the write starts; wait for it rather than racing it.
+  await eventually(async () => {
+    assert.equal(await url().isDisabled(), true);
+    assert.equal(await dialog().getByRole("button", { name: "取消", exact: true }).isDisabled(), true);
+  });
   await page.evaluate(() => window.review.terminalSaveResolver());
   await state("enabled").waitFor();
   assert.equal(await page.evaluate(() => window.review.terminalSetCalls.length), 1);

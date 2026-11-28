@@ -66,12 +66,16 @@ export async function testImagePrompts({ page, reset, captureDir }) {
   await card("海边日落剪影").getByRole("button", { name: "置顶" }).click();
   await eventually(async () => assert.deepEqual(await titles(page), ["海边日落剪影", "窗边侧光"]));
   assert.equal((await saved(page)).groups[0].templates[0].pinned, true);
+  // Drag only once the cards have re-rendered in their pinned order; the drag reads their boxes.
+  await card("海边日落剪影").getByRole("button", { name: "取消置顶", exact: true }).waitFor();
   // A dragged template stays inside its pinned or unpinned part.
   await drag(page, card("窗边侧光").getByRole("button", { name: /拖动排序/ }), card("海边日落剪影"));
   await page.waitForTimeout(100);
   assert.deepEqual(await titles(page), ["海边日落剪影", "窗边侧光"]);
   await card("海边日落剪影").getByRole("button", { name: "取消置顶" }).click();
   await eventually(async () => assert.equal((await saved(page)).groups[0].templates[0].pinned, false));
+  // Drag only once the card has re-rendered as unpinned, or it still sorts within the pinned part.
+  await card("海边日落剪影").getByRole("button", { name: "置顶", exact: true }).waitFor();
   await drag(page, card("窗边侧光").getByRole("button", { name: /拖动排序/ }), card("海边日落剪影"));
   await eventually(async () => assert.deepEqual(await titles(page), ["窗边侧光", "海边日落剪影"]));
   // Alt + arrow keys reorder from the keyboard.
@@ -95,7 +99,7 @@ export async function testImagePrompts({ page, reset, captureDir }) {
   await card("窗边侧光").getByRole("button", { name: "在卡片上编辑" }).click();
   await inline.getByLabel("提示词").fill("未保存的改动");
   await inline.getByRole("button", { name: "在弹窗中继续编辑" }).click();
-  assert.equal(await dialog.getByLabel("提示词").inputValue(), "未保存的改动");
+  await eventually(async () => assert.equal(await dialog.getByLabel("提示词").inputValue(), "未保存的改动"));
   await page.keyboard.press("Escape");
   const alert = page.getByRole("alertdialog");
   await alert.getByText("放弃未保存的修改？").waitFor();
