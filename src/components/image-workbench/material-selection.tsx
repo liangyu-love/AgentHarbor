@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Copy, FolderInput, ImageMinus, ImagePlus, Pencil, Trash2 } from "lucide-react";
@@ -147,6 +148,7 @@ export function useMaterialDrag({ groupId, onDrop }: {
 
 /** The label that follows the pointer while pictures are dragged. */
 export function DragGhost({ drag, groups }: { drag: Drag | null; groups: ImageMaterialGroup[] }) {
+  const { t } = useTranslation();
   if (!drag) return null;
   const target = groups.find(group => group.id === drag.over);
   return createPortal(
@@ -155,7 +157,7 @@ export function DragGhost({ drag, groups }: { drag: Drag | null; groups: ImageMa
       className="pointer-events-none fixed z-[400] -translate-y-1/2 rounded-md bg-[#b83b38] px-2 py-1 font-serif text-[11px] text-white shadow-lg"
       style={{ left: drag.x + 14, top: drag.y }}
     >
-      {drag.ids.length} 张图片{target ? ` → ${target.name}` : " · 拖到上方分组"}
+      {t("image.studio.selection.dragCount", { count: drag.ids.length })}{target ? ` → ${target.name}` : t("image.studio.selection.dragHint")}
     </div>,
     document.body,
   );
@@ -167,8 +169,9 @@ function MoveTargets({ groups, groupId, onMove }: {
   groupId: string | undefined;
   onMove: (groupId: string) => void;
 }) {
+  const { t } = useTranslation();
   const others = groups.filter(group => group.id !== groupId);
-  if (others.length === 0) return <DropdownMenuItem disabled className="font-serif text-xs">没有其他分组</DropdownMenuItem>;
+  if (others.length === 0) return <DropdownMenuItem disabled className="font-serif text-xs">{t("image.studio.selection.noOtherGroups")}</DropdownMenuItem>;
   return others.map(group => (
     <DropdownMenuItem key={group.id} className="font-serif text-xs" onSelect={() => onMove(group.id)}>
       <span className="truncate">{group.name}</span>
@@ -194,6 +197,7 @@ export function MaterialMenu({ request, onClose, groups, groupId, items, chosen,
   onMove: (ids: string[], groupId: string) => void;
   onDelete: (ids: string[]) => void;
 }) {
+  const { t } = useTranslation();
   const targets = request ? items.filter(item => request.ids.includes(item.id)) : [];
   const single = targets.length === 1 ? targets[0] : null;
   return createPortal(
@@ -201,28 +205,28 @@ export function MaterialMenu({ request, onClose, groups, groupId, items, chosen,
       <DropdownMenuTrigger asChild>
         <span aria-hidden className="pointer-events-none fixed h-0 w-0" style={{ left: request?.x ?? 0, top: request?.y ?? 0 }} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={2} className="min-w-44" aria-label="图片操作"
+      <DropdownMenuContent align="start" sideOffset={2} className="min-w-44" aria-label={t("image.studio.selection.menu")}
         onCloseAutoFocus={event => event.preventDefault()}>
         <DropdownMenuLabel className="max-w-56 truncate font-serif text-[11px] font-normal text-muted-foreground">
-          {single ? single.name : `已选 ${targets.length} 张图片`}
+          {single ? single.name : t("image.studio.selection.selectedCount", { count: targets.length })}
         </DropdownMenuLabel>
         {single && (
           <>
             <DropdownMenuItem className="font-serif text-xs" onSelect={() => onToggle(single)}>
               {chosen(single.id) ? <ImageMinus /> : <ImagePlus />}
-              {chosen(single.id) ? "移出参考图" : "加入参考图"}
+              {chosen(single.id) ? t("image.studio.selection.removeReference") : t("image.studio.selection.addReference")}
             </DropdownMenuItem>
             <DropdownMenuItem className="font-serif text-xs" onSelect={() => onCopy(single)}>
-              <Copy /> 复制图片
+              <Copy /> {t("image.studio.selection.copy")}
             </DropdownMenuItem>
             <DropdownMenuItem className="font-serif text-xs" onSelect={() => onEdit(single)}>
-              <Pencil /> 改名 / 备注
+              <Pencil /> {t("image.studio.selection.edit")}
             </DropdownMenuItem>
           </>
         )}
         <DropdownMenuSub>
           <DropdownMenuSubTrigger className="font-serif text-xs">
-            <FolderInput /> 移动到
+            <FolderInput /> {t("image.studio.selection.moveTo")}
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="max-h-72 min-w-36 overflow-y-auto">
             <MoveTargets groups={groups} groupId={groupId} onMove={target => onMove(request?.ids ?? [], target)} />
@@ -231,7 +235,7 @@ export function MaterialMenu({ request, onClose, groups, groupId, items, chosen,
         <DropdownMenuSeparator />
         <DropdownMenuItem className="font-serif text-xs text-destructive focus:text-destructive"
           onSelect={() => onDelete(request?.ids ?? [])}>
-          <Trash2 /> {single ? "删除图片" : `删除 ${targets.length} 张`}
+          <Trash2 /> {single ? t("image.studio.selection.deleteOne") : t("image.studio.selection.deleteMany", { count: targets.length })}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>,
@@ -246,10 +250,11 @@ export function MoveToButton({ groups, groupId, onMove, children }: {
   onMove: (groupId: string) => void;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-72 min-w-36 overflow-y-auto" aria-label="移动到分组">
+      <DropdownMenuContent align="end" className="max-h-72 min-w-36 overflow-y-auto" aria-label={t("image.studio.selection.moveToGroup")}>
         <MoveTargets groups={groups} groupId={groupId} onMove={onMove} />
       </DropdownMenuContent>
     </DropdownMenu>

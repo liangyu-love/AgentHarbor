@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ export function ReferenceStrip({ references, setReferences, upload, dropping }: 
   /** Pictures are being dragged over the workbench; they land here. */
   dropping: boolean;
 }) {
+  const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   // A newly added reference glows briefly, so a load from the canvas, gallery or materials is seen.
   const [fresh, setFresh] = useState(false);
@@ -49,7 +51,7 @@ export function ReferenceStrip({ references, setReferences, upload, dropping }: 
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="font-serif text-xs font-semibold text-foreground/90">
-            展卷摹画 · 参考图 (可选)
+            {t("image.studio.refs.title")}
             {references.length > 0 && (
               <span className="ml-1.5 font-sans text-[10px] font-normal tabular-nums text-muted-foreground">
                 {references.length}/{MAX_REFERENCES}
@@ -58,8 +60,8 @@ export function ReferenceStrip({ references, setReferences, upload, dropping }: 
           </p>
           <p className="font-serif text-[11px] text-muted-foreground">
             {references.length > 1
-              ? "按顺序称作图1、图2…，提示词里可以这样指代；拖动排序。"
-              : `PNG / JPG / WebP，单张 ≤ 20 MB，最多 ${MAX_REFERENCES} 张；可直接拖入或 Ctrl+V 粘贴，成图可点「用作底本」，或从画谱「图片」页选素材。`}
+              ? t("image.studio.refs.orderHint")
+              : t("image.studio.refs.addHint", { max: MAX_REFERENCES })}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -83,12 +85,12 @@ export function ReferenceStrip({ references, setReferences, upload, dropping }: 
             onClick={() => inputRef.current?.click()}
           >
             <Upload className="h-3.5 w-3.5" />
-            选入画稿
+            {t("image.studio.refs.choose")}
           </Button>
           {references.length > 1 && (
             <Button type="button" size="sm" variant="ghost" className="h-8 px-2 font-serif text-xs text-muted-foreground hover:text-destructive"
               onClick={() => setReferences([])}>
-              清空
+              {t("image.studio.common.clear")}
             </Button>
           )}
         </div>
@@ -96,7 +98,7 @@ export function ReferenceStrip({ references, setReferences, upload, dropping }: 
       {references.length > 0 && (
         <div className={cn("mt-3 flex flex-wrap gap-2", sort.drag && "select-none")}>
           {references.map((item, index) => {
-            const label = `图${index + 1}`;
+            const label = t("image.studio.refs.imageN", { index: index + 1 });
             const dragging = sort.drag?.from === index;
             const dropTarget = sort.drag?.over === index && !dragging;
             return (
@@ -113,8 +115,8 @@ export function ReferenceStrip({ references, setReferences, upload, dropping }: 
               >
                 <button
                   type="button"
-                  aria-label={`${label}${item.name ? `：${item.name}` : ""}，拖动或 Alt + ←→ 排序`}
-                  title={references.length > 1 ? "拖动或 Alt + ←→ 排序" : undefined}
+                  aria-label={t("image.studio.refs.itemAria", { label, name: item.name ? t("image.studio.refs.nameSuffix", { name: item.name }) : "" })}
+                  title={references.length > 1 ? t("image.studio.refs.reorder") : undefined}
                   className={cn(
                     "block w-full touch-none rounded outline-none focus-visible:ring-2 focus-visible:ring-[#b83b38]/35",
                     references.length > 1 && "cursor-grab active:cursor-grabbing",
@@ -123,7 +125,7 @@ export function ReferenceStrip({ references, setReferences, upload, dropping }: 
                 >
                   <img
                     src={item.src}
-                    alt={item.name ? `参考图 ${label}：${item.name}` : `参考图 ${label}`}
+                    alt={item.name ? t("image.studio.refs.altNamed", { label, name: item.name }) : t("image.studio.refs.alt", { label })}
                     draggable={false}
                     className={cn("mx-auto rounded", single ? "max-h-48 object-contain" : "h-20 w-full object-cover")}
                   />
@@ -138,8 +140,8 @@ export function ReferenceStrip({ references, setReferences, upload, dropping }: 
                 )}
                 <button
                   type="button"
-                  aria-label={`移除${label}`}
-                  title={`移除${label}`}
+                  aria-label={t("image.studio.refs.remove", { label })}
+                  title={t("image.studio.refs.remove", { label })}
                   onClick={() => setReferences(references.filter(other => other.key !== item.key))}
                   className="absolute right-1 top-1 rounded-full bg-background/90 p-0.5 text-muted-foreground shadow-sm ring-1 ring-border/60 hover:text-destructive"
                 >

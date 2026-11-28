@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useContext, useRef, useState } from "react";
 import { PageActiveContext } from "@/components/layout/page-stage";
 import { toast } from "@/hooks/use-toast";
@@ -14,6 +15,7 @@ import { MAX_REFERENCES, fileToDataUrl, type ReferenceImage } from "./workbench-
 import "@/styles/ink-studio.css";
 
 export function ImageWorkbenchPage() {
+  const { t } = useTranslation();
   const pageActive = useContext(PageActiveContext);
   const [error, setError] = useState<string | null>(null);
   const connection = useImageConnection(pageActive, setError);
@@ -45,7 +47,7 @@ export function ImageWorkbenchPage() {
       setReferences(latestReferences.current);
     }
     if (fresh.length > room) {
-      toast({ title: `参考图最多 ${MAX_REFERENCES} 张`, description: `有 ${fresh.length - room} 张没有加入`, variant: "destructive" });
+      toast({ title: t("image.studio.page.refsLimit", { max: MAX_REFERENCES }), description: t("image.studio.page.refsSkipped", { count: fresh.length - room }), variant: "destructive" });
     }
     return added.length;
   };
@@ -72,7 +74,7 @@ export function ImageWorkbenchPage() {
   const fillPrompt = (text: string, reveal: boolean) => {
     setPrompt(text);
     if (!reveal) return;
-    toast({ title: "已填入提示词", variant: "success" });
+    toast({ title: t("image.studio.page.promptFilled"), variant: "success" });
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.querySelector("[data-image-prompt]")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
   };
@@ -81,11 +83,11 @@ export function ImageWorkbenchPage() {
   const takeAsReference = (src: string) => {
     const references = latestReferences.current;
     if (references.some(item => item.src === src)) {
-      toast({ title: "这张图已在参考图里", variant: "success" });
+      toast({ title: t("image.studio.page.alreadyReference"), variant: "success" });
     } else if (addReferences([{ src }]) === 0) {
       return;
     } else {
-      toast({ title: `已加入参考图 · 图${references.length + 1}`, description: "下次生成将用参考图做图生图", variant: "success" });
+      toast({ title: t("image.studio.page.addedReference", { index: references.length + 1 }), description: t("image.studio.page.addedReferenceDesc"), variant: "success" });
     }
     setError(null);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -96,7 +98,7 @@ export function ImageWorkbenchPage() {
     try {
       takeAsReference(await api.image.loadGalleryImage(item.path));
     } catch {
-      toast({ title: "未能载入底本", description: item.name, variant: "destructive" });
+      toast({ title: t("image.studio.page.loadReferenceFailed"), description: item.name, variant: "destructive" });
     }
   };
 
@@ -120,7 +122,7 @@ export function ImageWorkbenchPage() {
       {intake.dropping && (
         <div data-image-dropzone className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/60 backdrop-blur-[2px]">
           <p className="rounded-xl border border-dashed border-[#b83b38]/70 bg-background/95 px-6 py-4 font-serif text-sm text-[#b83b38] shadow-lg dark:border-[#d94f4b]/70 dark:text-[#fca5a5]">
-            {references.length >= MAX_REFERENCES ? `参考图已满 ${MAX_REFERENCES} 张` : "松开即加入参考图"}
+            {references.length >= MAX_REFERENCES ? t("image.studio.page.dropFull", { max: MAX_REFERENCES }) : t("image.studio.page.dropToAdd")}
           </p>
         </div>
       )}

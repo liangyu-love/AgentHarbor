@@ -41,12 +41,12 @@ export function GenerationCanvas({ generationJobs, onCancel, onRemove, onRegener
         <div className="flex items-center gap-2">
           <Scroll className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           <h2 className="font-serif text-base font-bold tracking-wide text-foreground">
-            丹青画卷
+            {t("image.studio.canvas.title")}
           </h2>
         </div>
         {generationJobs.length > 0 && (
           <Badge variant="outline" className="font-mono text-xs border-amber-600/30 text-amber-600 dark:text-amber-400">
-            {generationJobs.length} 个画布
+            {t("image.studio.canvas.count", { count: generationJobs.length })}
           </Badge>
         )}
       </div>
@@ -65,10 +65,10 @@ export function GenerationCanvas({ generationJobs, onCancel, onRemove, onRegener
             />
           </div>
           <p className="font-serif text-base font-semibold tracking-wider text-foreground">
-            画布尚空
+            {t("image.studio.canvas.empty")}
           </p>
           <p className="mt-1.5 font-serif text-xs text-muted-foreground max-w-xs leading-relaxed">
-            输入提示词并开始生成，图片会显示在这里。
+            {t("image.studio.canvas.emptyHint")}
           </p>
         </div>
       )}
@@ -85,30 +85,30 @@ export function GenerationCanvas({ generationJobs, onCancel, onRemove, onRegener
                     <span aria-hidden>·</span>
                     <span>{sizeLabel(job.size)}</span>
                     <span aria-hidden>·</span>
-                    <span>画质 {qualityLabel(job.quality)}</span>
+                    <span>{t("image.studio.canvas.quality", { quality: qualityLabel(job.quality) })}</span>
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <button type="button" onClick={() => onUsePrompt(job.prompt)}
-                    aria-label="复用这条提示词" title="复用这条提示词"
+                    aria-label={t("image.studio.canvas.reusePrompt")} title={t("image.studio.canvas.reusePrompt")}
                     className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-[#b83b38] dark:hover:text-[#fca5a5]">
                     <Feather className="h-3.5 w-3.5" />
                   </button>
                   <Badge variant="outline">
-                    {job.status === "queued" ? "排队中" : job.status === "running" ? "生成中" : job.status === "failed" ? "失败" : job.status === "cancelled" ? "已取消" : "完成"}
+                    {t(`image.studio.canvas.status.${job.status === "queued" || job.status === "running" || job.status === "failed" || job.status === "cancelled" ? job.status : "completed"}`)}
                   </Badge>
                   {job.status === "running" && (
                     <button type="button" onClick={() => onCancel(job)}
-                      aria-label="取消生成" title="取消生成"
+                      aria-label={t("image.studio.canvas.cancel")} title={t("image.studio.canvas.cancel")}
                       className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive">
                       <Square className="h-3.5 w-3.5" />
                     </button>
                   )}
                   {(job.status === "completed" || job.status === "failed" || job.status === "cancelled") && (() => {
                     const unsaved = job.galleryStatus === "saving" || job.galleryStatus === "failed";
-                    const label = job.galleryStatus === "saving" ? "正在存入画廊，稍后再重新生成"
-                      : job.galleryStatus === "failed" ? "图片未存入画廊，存好后才能重新生成"
-                        : "用相同请求重新生成，替换本次画布";
+                    const label = job.galleryStatus === "saving" ? t("image.studio.canvas.regenSaving")
+                      : job.galleryStatus === "failed" ? t("image.studio.canvas.regenUnsaved")
+                        : t("image.studio.canvas.regenerate");
                     return (
                       <button type="button" onClick={() => onRegenerate(job)} disabled={unsaved}
                         aria-label={label} title={label}
@@ -119,8 +119,8 @@ export function GenerationCanvas({ generationJobs, onCancel, onRemove, onRegener
                   })()}
                   {job.status !== "running" && (
                     <button type="button" onClick={() => onRemove(job)}
-                      aria-label={job.status === "queued" ? "取消排队" : "关闭画布"}
-                      title={job.status === "queued" ? "取消排队" : "关闭画布"}
+                      aria-label={job.status === "queued" ? t("image.studio.canvas.dequeue") : t("image.studio.canvas.close")}
+                      title={job.status === "queued" ? t("image.studio.canvas.dequeue") : t("image.studio.canvas.close")}
                       className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -143,12 +143,12 @@ export function GenerationCanvas({ generationJobs, onCancel, onRemove, onRegener
               {job.status === "queued" || job.status === "running" ? (
                 <div className="flex min-h-56 flex-col items-center justify-center rounded-xl border border-dashed border-amber-500/30 bg-amber-500/[0.03] p-6 text-center">
                   <Loader2 className={cn("mb-3 h-8 w-8 text-amber-600 dark:text-amber-400", job.status === "running" && "animate-spin")} />
-                  <p className="font-serif text-sm font-semibold">{job.status === "queued" ? "排队中" : "正在生成"}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{job.status === "queued" ? "前一个任务完成后自动开始" : "可以继续创建其他画布，或点右上角停止"}</p>
+                  <p className="font-serif text-sm font-semibold">{job.status === "queued" ? t("image.studio.canvas.status.queued") : t("image.studio.canvas.generating")}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{job.status === "queued" ? t("image.studio.canvas.queuedHint") : t("image.studio.canvas.runningHint")}</p>
                 </div>
               ) : job.status === "cancelled" ? (
                 <div className="flex min-h-56 items-center justify-center rounded-xl border border-dashed border-border/70 p-6 text-center text-sm text-muted-foreground">
-                  已取消生成
+                  {t("image.studio.canvas.cancelled")}
                 </div>
               ) : job.status === "failed" ? (
                 <div role="alert" className="flex min-h-56 items-center justify-center rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center text-sm text-destructive">
@@ -166,23 +166,23 @@ export function GenerationCanvas({ generationJobs, onCancel, onRemove, onRegener
                   type="button"
                   className="relative block w-full overflow-hidden rounded-xl border border-border/80 bg-background/80 p-1.5 transition-[border-color,box-shadow] duration-200 hover:border-[#b83b38]/35 hover:shadow-sm"
                   onClick={() => onPreview(previewEntries(job), index)}
-                  title="点击放大预览"
+                  title={t("image.studio.canvas.clickToPreview")}
                 >
                   <img
                     src={src}
-                    alt={`生成成果 ${index + 1}`}
+                    alt={t("image.studio.canvas.resultAlt", { index: index + 1 })}
                     className="w-full rounded-lg object-contain transition-transform duration-500 group-hover:scale-[1.01]"
                   />
                   <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-md bg-black/55 px-2 py-1 text-[11px] text-white opacity-0 transition-opacity group-hover:opacity-100">
                     <ZoomIn className="h-3 w-3" />
-                    放大
+                    {t("image.studio.canvas.zoom")}
                   </span>
                 </button>
 
                 {/* 图片底部信息与下载操作 */}
                 <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
                   <span className="font-serif text-xs font-semibold text-muted-foreground">
-                    图片 {index + 1}
+                    {t("image.studio.canvas.imageN", { index: index + 1 })}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -191,10 +191,10 @@ export function GenerationCanvas({ generationJobs, onCancel, onRemove, onRegener
                       variant="outline"
                       className="h-8 gap-1.5 border-border/80 bg-background/70 font-serif text-xs font-semibold text-foreground/80 hover:border-[#b83b38]/35 hover:bg-[#b83b38]/[0.06] hover:text-[#b83b38] dark:hover:border-[#d94f4b]/40 dark:hover:bg-[#d94f4b]/10 dark:hover:text-[#fca5a5]"
                       onClick={() => onUseAsReference(src)}
-                      title="以这张图做图生图"
+                      title={t("image.studio.common.useAsReferenceTitle")}
                     >
                       <ImageUp className="h-3.5 w-3.5" />
-                      用作底本
+                      {t("image.studio.common.useAsReference")}
                     </Button>
                     <Button
                       type="button"
@@ -212,7 +212,7 @@ export function GenerationCanvas({ generationJobs, onCancel, onRemove, onRegener
                 {job.result?.revisedPrompts[index] && job.result.revisedPrompts[index] !== job.prompt && (
                   <details className="rounded-lg bg-black/[0.025] px-2.5 py-2 text-xs text-muted-foreground ring-1 ring-border/40 dark:bg-white/[0.02]">
                     <summary className="cursor-pointer select-none font-serif font-semibold text-foreground/80">
-                      模型修订后的提示词
+                      {t("image.studio.common.revisedPrompt")}
                     </summary>
                     <p className="mt-1 font-serif text-[11px] leading-relaxed">
                       {job.result.revisedPrompts[index]}

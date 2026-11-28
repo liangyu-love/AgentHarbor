@@ -72,7 +72,7 @@ export function GenerationForm({
           <div className="flex items-center gap-2">
             <Palette className="h-4 w-4 text-[#b83b38] dark:text-[#d94f4b]" />
             <h2 className="font-serif text-base font-bold tracking-wide text-foreground">
-              笔墨设色
+              {t("image.studio.form.title")}
             </h2>
           </div>
         </div>
@@ -83,13 +83,13 @@ export function GenerationForm({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label className="font-serif text-xs font-semibold text-foreground/90">
-              提示词
+              {t("image.studio.form.prompt")}
             </Label>
             <div className="flex items-center gap-2">
               <PromptAssistToggle open={assistOpen} onToggle={() => setAssistOpen(!assistOpen)} />
               <SaveAsTemplateButton prompt={prompt} />
               <span className="font-mono text-[11px] text-muted-foreground">
-                {Array.from(prompt).length}/32000 字符
+                {t("image.studio.form.charCount", { count: Array.from(prompt).length })}
               </span>
             </div>
           </div>
@@ -102,7 +102,7 @@ export function GenerationForm({
               event.preventDefault();
               if (canGenerate) onGenerate();
             }}
-            placeholder="描述画面主体、构图、光线和风格…"
+            placeholder={t("image.studio.form.promptPlaceholder")}
             className="min-h-36 resize-y bg-background/90 font-serif leading-relaxed text-sm placeholder:text-muted-foreground/60 focus:border-[#b83b38]/50 focus:ring-1 focus:ring-[#b83b38]/30"
           />
         </div>
@@ -134,11 +134,11 @@ export function GenerationForm({
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex shrink-0 items-center gap-1.5">
             {/* For the eye only: the radiogroup carries its own name. */}
-            <span aria-hidden className="font-serif text-[11px] text-muted-foreground">张数</span>
-            <div role="radiogroup" aria-label="生成张数"
+            <span aria-hidden className="font-serif text-[11px] text-muted-foreground">{t("image.studio.form.count")}</span>
+            <div role="radiogroup" aria-label={t("image.studio.form.countLabel")}
               className="flex h-9 shrink-0 items-center rounded-[0.65rem] bg-black/[0.04] p-0.5 ring-1 ring-border/50 dark:bg-white/[0.04]">
               {COUNTS.map(value => (
-                <button key={value} type="button" role="radio" aria-checked={count === value} aria-label={`${value} 张`}
+                <button key={value} type="button" role="radio" aria-checked={count === value} aria-label={t("image.studio.form.countN", { count: value })}
                   onClick={() => setCount(value)}
                   className={cn(
                     "h-8 w-8 rounded-[0.5rem] font-serif text-xs tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#b83b38]/35",
@@ -152,7 +152,7 @@ export function GenerationForm({
             </div>
           </div>
           <Select value={connection.size} onValueChange={connection.setSize}>
-            <SelectTrigger className="ink-select-trigger !h-9 !w-auto min-w-0 max-w-[13rem] flex-1 basis-36" aria-label="画幅尺寸">
+            <SelectTrigger className="ink-select-trigger !h-9 !w-auto min-w-0 max-w-[13rem] flex-1 basis-36" aria-label={t("image.studio.form.size")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="ink-select-content" position="popper" side="top">
@@ -164,7 +164,7 @@ export function GenerationForm({
             </SelectContent>
           </Select>
           <Select value={connection.quality} onValueChange={connection.setQuality}>
-            <SelectTrigger className="ink-select-trigger !h-9 !w-auto min-w-0 max-w-[8rem] flex-1 basis-20 items-center" aria-label="画质">
+            <SelectTrigger className="ink-select-trigger !h-9 !w-auto min-w-0 max-w-[8rem] flex-1 basis-20 items-center" aria-label={t("image.studio.form.quality")}>
               <SelectValue>{selectedQuality?.label ?? connection.quality}</SelectValue>
             </SelectTrigger>
             <SelectContent className="ink-select-content" position="popper" side="top">
@@ -182,7 +182,7 @@ export function GenerationForm({
           {/* 挥毫生图核心按钮 */}
           <Button
             data-image-generate
-            title="Ctrl + Enter 也可以生成"
+            title={t("image.studio.form.ctrlEnter")}
             className="ink-generate-button ml-auto h-10 min-w-[9.5rem] flex-1 font-serif text-sm tracking-wider text-white sm:flex-none"
             disabled={!canGenerate}
             onClick={onGenerate}
@@ -191,13 +191,13 @@ export function GenerationForm({
               <>
                 <ImagePlus className="mr-2 h-4 w-4" />
                 {generationJobs.filter(job => job.status === "running").length >= 2
-                  ? "新建画布（排队）"
-                  : "新建画布"}
+                  ? t("image.studio.form.newCanvasQueued")
+                  : t("image.studio.form.newCanvas")}
               </>
             ) : (
               <>
                 <Brush className="mr-2 h-4 w-4" />
-                开始生成
+                {t("image.studio.form.generate")}
               </>
             )}
           </Button>
@@ -206,12 +206,12 @@ export function GenerationForm({
           <p className="font-serif text-[11px] text-muted-foreground">
             {!connected ? (
               <>
-                连接还没配好 ·{" "}
+                {t("image.studio.form.notConnected")}{" "}
                 <button type="button" onClick={revealConnection} className="text-[#b83b38] hover:underline dark:text-[#fca5a5]">
-                  去配置
+                  {t("image.studio.form.setUp")}
                 </button>
               </>
-            ) : "写下提示词后即可生成 · Ctrl + Enter 快速生成"}
+            ) : t("image.studio.form.readyHint")}
           </p>
         )}
       </div>

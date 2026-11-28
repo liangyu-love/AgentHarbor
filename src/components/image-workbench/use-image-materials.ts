@@ -1,3 +1,4 @@
+import i18n from "@/lib/i18n";
 import { useCallback, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ImageMaterial, type ImageMaterialGroup, type ImageMaterialLibrary } from "@/lib/api";
@@ -60,7 +61,7 @@ export function useImageMaterials() {
         return true;
       },
       cause => {
-        toast({ title: "图片素材保存失败", description: formatInvokeError(cause), variant: "destructive" });
+        toast({ title: i18n.t("image.studio.materials.saveFailed"), description: formatInvokeError(cause), variant: "destructive" });
         void queryClient.invalidateQueries({ queryKey: KEY });
         return false;
       },
@@ -113,7 +114,7 @@ export function useImageMaterials() {
   const addImages = useCallback(async (groupId: string, files: File[]) => {
     if (files.length === 0) return 0;
     if (files.length > IMAGE_MATERIAL_LIMITS.add) {
-      toast({ title: `一次最多添加 ${IMAGE_MATERIAL_LIMITS.add} 张图片`, variant: "destructive" });
+      toast({ title: i18n.t("image.studio.materials.addLimit", { max: IMAGE_MATERIAL_LIMITS.add }), variant: "destructive" });
       return 0;
     }
     try {
@@ -121,10 +122,10 @@ export function useImageMaterials() {
       const add = chain.then(() => api.image.addImageMaterials(groupId, images));
       chain = add.catch(() => undefined);
       queryClient.setQueryData(KEY, await add);
-      toast({ title: `已添加 ${images.length} 张图片素材`, variant: "success" });
+      toast({ title: i18n.t("image.studio.materials.added", { count: images.length }), variant: "success" });
       return images.length;
     } catch (cause) {
-      toast({ title: "添加图片失败", description: formatInvokeError(cause), variant: "destructive" });
+      toast({ title: i18n.t("image.studio.materials.addFailed"), description: formatInvokeError(cause), variant: "destructive" });
       return 0;
     }
   }, [queryClient]);
@@ -137,18 +138,18 @@ export function useImageMaterials() {
       const result = await run;
       queryClient.setQueryData(KEY, result.library);
       const left = [
-        result.duplicates > 0 && `${result.duplicates} 张同名已跳过`,
-        result.skipped > 0 && `${result.skipped} 个文件无法导入`,
+        result.duplicates > 0 && i18n.t("image.studio.materials.duplicatesSkipped", { count: result.duplicates }),
+        result.skipped > 0 && i18n.t("image.studio.materials.filesSkipped", { count: result.skipped }),
       ].filter(Boolean).join("，");
       toast({
-        title: result.added > 0 ? `已导入 ${result.added} 张图片` : "没有新的图片可导入",
-        description: [result.groupsCreated > 0 && `按子文件夹新建了 ${result.groupsCreated} 个分组`, left]
+        title: result.added > 0 ? i18n.t("image.studio.materials.imported", { count: result.added }) : i18n.t("image.studio.materials.nothingNew"),
+        description: [result.groupsCreated > 0 && i18n.t("image.studio.materials.groupsCreated", { count: result.groupsCreated }), left]
           .filter(Boolean).join("；") || undefined,
         variant: result.added > 0 ? "success" : "default",
       });
       return result.added;
     } catch (cause) {
-      toast({ title: "导入文件夹失败", description: formatInvokeError(cause), variant: "destructive" });
+      toast({ title: i18n.t("image.studio.materials.importFailed"), description: formatInvokeError(cause), variant: "destructive" });
       return 0;
     }
   }, [queryClient]);
@@ -161,7 +162,7 @@ export function useImageMaterials() {
       const selected = await open({ directory: true, multiple: false });
       return typeof selected === "string" ? selected : null;
     } catch (cause) {
-      toast({ title: "无法打开文件夹选择", description: formatInvokeError(cause), variant: "destructive" });
+      toast({ title: i18n.t("image.studio.materials.pickerFailed"), description: formatInvokeError(cause), variant: "destructive" });
       return null;
     }
   }, [queryClient]);
@@ -176,11 +177,11 @@ export function useImageMaterials() {
       chain = relocate.catch(() => undefined);
       const library = await relocate;
       queryClient.setQueryData(KEY, library);
-      toast({ title: "图片素材位置已更换", description: library.directory, variant: "success" });
+      toast({ title: i18n.t("image.studio.materials.moved"), description: library.directory, variant: "success" });
       return "moved" as const;
     } catch (cause) {
       if (errorMessage(cause) === "image.errors.imageMaterialsShared") return "shared" as const;
-      toast({ title: "更换图片素材位置失败", description: formatInvokeError(cause), variant: "destructive" });
+      toast({ title: i18n.t("image.studio.materials.moveFailed"), description: formatInvokeError(cause), variant: "destructive" });
       return "failed" as const;
     }
   }, [queryClient]);

@@ -1,3 +1,4 @@
+import i18n from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@/hooks/use-toast";
 
@@ -16,7 +17,7 @@ const modalOpen = () => document.querySelector(MODAL) !== null;
 function pictures(files: File[]) {
   const taken = files.filter(isPicture);
   if (taken.length < files.length) {
-    toast({ title: "只能放入 PNG / JPG / WebP 图片", description: `有 ${files.length - taken.length} 个文件没有加入`, variant: "destructive" });
+    toast({ title: i18n.t("image.studio.refs.onlyImages"), description: i18n.t("image.studio.refs.filesSkipped", { count: files.length - taken.length }), variant: "destructive" });
   }
   return taken;
 }
@@ -74,7 +75,7 @@ export function useReferenceIntake({ active, full, upload }: {
       if (taken.length === 0 && isEditable(event.target)) return;
       event.preventDefault();
       if (latest.current.full) {
-        toast({ title: "参考图已满", variant: "destructive" });
+        toast({ title: i18n.t("image.studio.refs.full"), variant: "destructive" });
         return;
       }
       void latest.current.upload(pictures(files));

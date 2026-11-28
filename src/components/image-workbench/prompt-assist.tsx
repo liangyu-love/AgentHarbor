@@ -1,3 +1,5 @@
+import i18n from "@/lib/i18n";
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Check, ChevronDown, Loader2, RotateCw, Settings2, Undo2, Wand2, X } from "lucide-react";
@@ -23,9 +25,9 @@ import type { ReferenceImage } from "./workbench-types";
 
 const ASSIST_KEY = queryKeys.imagePromptAssist;
 const KINDS: { kind: PromptAssistModel["kind"]; label: string }[] = [
-  { kind: "relay", label: "中转" },
-  { kind: "account", label: "账号" },
-  { kind: "aggregate", label: "聚合" },
+  { kind: "relay", get label() { return i18n.t("image.studio.assist.kinds.relay"); } },
+  { kind: "account", get label() { return i18n.t("image.studio.assist.kinds.account"); } },
+  { kind: "aggregate", get label() { return i18n.t("image.studio.assist.kinds.aggregate"); } },
 ];
 const MAX_REQUEST_CHARS = 500;
 const MAX_INSTRUCTION_CHARS = 8000;
@@ -52,7 +54,7 @@ export async function shrinkReference(src: string, edge: number, budget: number)
   const longest = Math.max(image.naturalWidth, image.naturalHeight);
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("无法读取底本");
+  if (!context) throw new Error(i18n.t("image.studio.assist.readReferenceFailed"));
   for (let size = Math.min(edge, longest); ; size = Math.max(MIN_REFERENCE_EDGE, Math.round(size * 0.8))) {
     const scale = size / longest;
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -70,6 +72,7 @@ export async function shrinkReference(src: string, edge: number, budget: number)
 
 /** The 「AI 润色」 switch beside the prompt label. */
 export function PromptAssistToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const { t } = useTranslation();
   return (
     <Button
       type="button"
@@ -80,11 +83,11 @@ export function PromptAssistToggle({ open, onToggle }: { open: boolean; onToggle
         "h-6 gap-1 px-1.5 font-serif text-[11px] text-muted-foreground hover:text-[#b83b38] dark:hover:text-[#fca5a5]",
         open && "text-[#b83b38] dark:text-[#fca5a5]",
       )}
-      title="用中转、账号或聚合里的模型优化提示词"
+      title={t("image.studio.assist.toggleHint")}
       onClick={onToggle}
     >
       <Wand2 className="h-3.5 w-3.5" />
-      AI 润色
+      {t("image.studio.assist.title")}
     </Button>
   );
 }
@@ -114,6 +117,7 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
   /** Open the materials book of the 画谱. */
   onManageMaterials: () => void;
 }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const state = useQuery({
     queryKey: ASSIST_KEY,
@@ -147,7 +151,7 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
   const ticked = tickedMaterials(categories, settings?.materials ?? []);
   // In library order, a whole category by its id, else each ticked material.
   const tickedIds = ticked.flatMap(entry => (entry.whole ? [entry.group.id] : entry.items.map(item => item.id)));
-  const tickedNames = ticked.map(entry => (entry.whole ? entry.group.name : `${entry.group.name}（${entry.items.length} 条）`));
+  const tickedNames = ticked.map(entry => (entry.whole ? entry.group.name : t("image.studio.assist.partialGroup", { name: entry.group.name, count: entry.items.length })));
 
   useEffect(() => () => { attempt.current += 1; }, []);
 
@@ -168,7 +172,7 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
         return true;
       },
       cause => {
-        toast({ title: "润色设置保存失败", description: formatInvokeError(cause), variant: "destructive" });
+        toast({ title: t("image.studio.assist.settingsSaveFailed"), description: formatInvokeError(cause), variant: "destructive" });
         void queryClient.invalidateQueries({ queryKey: ASSIST_KEY });
         return false;
       },
@@ -239,28 +243,28 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
 
   const body = () => {
     if (!isTauriRuntime()) {
-      return <p className="font-serif text-xs text-muted-foreground">AI 润色需要在桌面端使用。</p>;
+      return <p className="font-serif text-xs text-muted-foreground">{t("image.studio.assist.desktopOnly")}</p>;
     }
     if (state.isError) {
       return (
         <div role="alert" className="flex items-center gap-2 font-serif text-xs text-destructive">
-          <span>读取可用模型失败：{formatInvokeError(state.error)}</span>
+          <span>{t("image.studio.assist.modelsFailed", { error: formatInvokeError(state.error) })}</span>
           <Button type="button" variant="outline" size="xs" className="h-6 gap-1" onClick={() => void state.refetch()}>
-            <RotateCw className="h-3 w-3" /> 重试
+            <RotateCw className="h-3 w-3" /> {t("image.studio.common.retry")}
           </Button>
         </div>
       );
     }
     if (state.isPending) {
-      return <p className="font-serif text-xs text-muted-foreground">正在读取可用模型…</p>;
+      return <p className="font-serif text-xs text-muted-foreground">{t("image.studio.assist.modelsLoading")}</p>;
     }
     if (models.length === 0) {
       return (
         <div className="flex items-center gap-2 font-serif text-xs leading-relaxed text-muted-foreground">
-          <span>没有可用的文本模型。先在「中转站」添加中转，或在「账号」页登录账号，再回来润色。</span>
+          <span>{t("image.studio.assist.noModels")}</span>
           <Button type="button" variant="outline" size="xs" className="h-6 shrink-0 gap-1" disabled={state.isFetching}
             onClick={() => void state.refetch()}>
-            <RotateCw className={cn("h-3 w-3", state.isFetching && "animate-spin motion-reduce:animate-none")} /> 刷新
+            <RotateCw className={cn("h-3 w-3", state.isFetching && "animate-spin motion-reduce:animate-none")} /> {t("common.refresh")}
           </Button>
         </div>
       );
@@ -269,8 +273,8 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
       <>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Select value={model} onValueChange={chooseModel} disabled={running}>
-            <SelectTrigger className="ink-select-trigger h-9 min-w-0 sm:w-56 sm:shrink-0" aria-label="润色模型">
-              <SelectValue placeholder="选择模型" />
+            <SelectTrigger className="ink-select-trigger h-9 min-w-0 sm:w-56 sm:shrink-0" aria-label={t("image.studio.assist.model")}>
+              <SelectValue placeholder={t("image.studio.assist.chooseModel")} />
             </SelectTrigger>
             <SelectContent className="ink-select-content max-h-80" position="popper">
               {KINDS.map(({ kind, label }) => {
@@ -298,8 +302,8 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
             size="icon"
             className="h-9 w-9 shrink-0"
             disabled={running || state.isFetching}
-            title="重新读取中转、账号和聚合里的模型"
-            aria-label="刷新润色模型"
+            title={t("image.studio.assist.refreshHint")}
+            aria-label={t("image.studio.assist.refresh")}
             onClick={() => void state.refetch()}
           >
             <RotateCw className={cn("h-3.5 w-3.5", state.isFetching && "animate-spin motion-reduce:animate-none")} />
@@ -314,14 +318,14 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
                 void polish();
               }
             }}
-            placeholder="这次的额外要求（可选），如：改成赛博朋克风"
-            aria-label="额外要求"
+            placeholder={t("image.studio.assist.requestPlaceholder")}
+            aria-label={t("image.studio.assist.request")}
             disabled={running}
             className="h-9 min-w-0 flex-1 bg-background/90 font-serif text-xs"
           />
           {running ? (
             <Button type="button" variant="outline" size="sm" className="h-9 shrink-0 gap-1.5 font-serif" onClick={cancel}>
-              <X className="h-3.5 w-3.5" /> 取消
+              <X className="h-3.5 w-3.5" /> {t("common.cancel")}
             </Button>
           ) : (
             <Button
@@ -329,10 +333,10 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
               size="sm"
               className="ink-generate-button h-9 shrink-0 gap-1.5 font-serif text-white"
               disabled={!prompt.trim() || !model}
-              title={prompt.trim() ? undefined : "先写一点提示词"}
+              title={prompt.trim() ? undefined : t("image.studio.assist.needPrompt")}
               onClick={() => void polish()}
             >
-              <Wand2 className="h-3.5 w-3.5" /> {result ? "重新润色" : "润色"}
+              <Wand2 className="h-3.5 w-3.5" /> {result ? t("image.studio.assist.repolish") : t("image.studio.assist.polish")}
             </Button>
           )}
         </div>
@@ -347,16 +351,16 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
             <Checkbox
               checked={withReference}
               disabled={running}
-              aria-label="附带参考图"
+              aria-label={t("image.studio.assist.withReferences")}
               onCheckedChange={on => void saveSettings({ ...settings, skipReference: on !== true })}
               className="border-[#b83b38]/60 data-[state=checked]:border-[#b83b38] data-[state=checked]:bg-[#b83b38] data-[state=checked]:text-white"
             />
             <span className="min-w-0 font-serif text-xs leading-snug">
-              <span className="text-foreground/90">附带参考图{references.length > 1 && ` · ${references.length} 张`}</span>
+              <span className="text-foreground/90">{t("image.studio.assist.withReferences")}{references.length > 1 && t("image.studio.assist.referenceCount", { count: references.length })}</span>
               <span className="block text-[11px] text-muted-foreground">
                 {references.length > 1
-                  ? "让模型看着图1、图2…润色，写成「从哪张图取什么、怎样组合」的改图指令；模型需支持识图"
-                  : "让模型看着底本润色，写成「保留什么、改成什么」的改图指令；模型需支持识图"}
+                  ? t("image.studio.assist.multiRefHint")
+                  : t("image.studio.assist.oneRefHint")}
               </span>
             </span>
           </label>
@@ -370,22 +374,22 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
         {running && (
           <p className="flex items-center gap-1.5 font-serif text-xs text-muted-foreground" aria-live="polite">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            正在请求 {chosen?.label ?? model}{withReference && `（附带 ${references.length} 张参考图）`}{tickedNames.length > 0 && `，参考${tickedNames.join("、")}素材`}，推理模型可能要多等一会儿…
+            {t("image.studio.assist.requesting", { model: chosen?.label ?? model })}{withReference && t("image.studio.assist.requestingRefs", { count: references.length })}{tickedNames.length > 0 && t("image.studio.assist.requestingMaterials", { names: tickedNames.join(t("image.studio.assist.listSeparator")) })}{t("image.studio.assist.requestingTail")}
           </p>
         )}
         {error && !running && (
           <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-2 font-serif text-xs text-destructive">
-            <span className="min-w-0 flex-1 break-words">润色失败：{error}</span>
+            <span className="min-w-0 flex-1 break-words">{t("image.studio.assist.failed", { error })}</span>
             <Button type="button" variant="outline" size="xs" className="h-6 gap-1" onClick={() => void polish()}>
-              <RotateCw className="h-3 w-3" /> 重试
+              <RotateCw className="h-3 w-3" /> {t("image.studio.common.retry")}
             </Button>
           </div>
         )}
         {adopted && prompt === adopted.after && (
           <p className="flex items-center gap-2 font-serif text-xs text-muted-foreground" aria-live="polite">
-            <Check className="h-3.5 w-3.5 text-emerald-500" /> 已采用润色结果
+            <Check className="h-3.5 w-3.5 text-emerald-500" /> {t("image.studio.assist.applied")}
             <button type="button" onClick={undo} className="inline-flex items-center gap-1 text-[#b83b38] hover:underline dark:text-[#fca5a5]">
-              <Undo2 className="h-3 w-3" /> 撤销
+              <Undo2 className="h-3 w-3" /> {t("image.studio.assist.undo")}
             </button>
           </p>
         )}
@@ -394,7 +398,7 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
           <div data-prompt-assist-result className="space-y-2 rounded-lg border border-[#b83b38]/30 bg-background/80 p-2.5">
             <details className="group/source">
               <summary className="cursor-pointer select-none font-serif text-[11px] text-muted-foreground hover:text-foreground">
-                原文对照{result.from !== prompt && " · 提示词在润色后又改过"}
+                {t("image.studio.assist.original")}{result.from !== prompt && t("image.studio.assist.changedSince")}
               </summary>
               <p className="mt-1 whitespace-pre-wrap break-words rounded-md bg-muted/50 p-2 font-serif text-[11px] leading-relaxed text-muted-foreground">
                 {result.from}
@@ -402,19 +406,19 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
             </details>
             <div className="flex items-center justify-between">
               <span className="font-serif text-[11px] font-semibold text-foreground/90">
-                润色后（可以先改再采用）
+                {t("image.studio.assist.polished")}
                 {result.references > 0 && (
-                  <span className="font-normal text-muted-foreground"> · {result.references > 1 ? `已对照 ${result.references} 张参考图` : "已对照底本"}</span>
+                  <span className="font-normal text-muted-foreground"> · {result.references > 1 ? t("image.studio.assist.comparedRefs", { count: result.references }) : t("image.studio.assist.comparedRef")}</span>
                 )}
                 {result.materials.length > 0 && (
-                  <span className="font-normal text-muted-foreground"> · 参考了{result.materials.join("、")}素材</span>
+                  <span className="font-normal text-muted-foreground"> · {t("image.studio.assist.usedMaterials", { names: result.materials.join(t("image.studio.assist.listSeparator")) })}</span>
                 )}
               </span>
-              <span className="font-mono text-[10px] tabular-nums text-muted-foreground">{charCount(result.text)} 字</span>
+              <span className="font-mono text-[10px] tabular-nums text-muted-foreground">{t("image.studio.assist.charCount", { count: charCount(result.text) })}</span>
             </div>
             <Textarea
               value={result.text}
-              aria-label="润色结果"
+              aria-label={t("image.studio.assist.result")}
               onChange={event => setResult({ ...result, text: event.target.value })}
               onKeyDown={editorKeys(adopt)}
               className="max-h-80 min-h-[7rem] resize-y bg-background/90 font-serif text-sm leading-relaxed [field-sizing:content] focus:border-[#b83b38]/50 focus:ring-1 focus:ring-[#b83b38]/30"
@@ -422,14 +426,14 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
             <div className="flex flex-wrap items-center gap-1.5">
               <Button type="button" size="xs" className="ink-generate-button h-7 gap-1 font-serif text-white"
                 disabled={!result.text.trim()} onClick={adopt} title="Ctrl + Enter">
-                <Check className="h-3.5 w-3.5" /> 采用
+                <Check className="h-3.5 w-3.5" /> {t("image.studio.assist.apply")}
               </Button>
               <Button type="button" variant="outline" size="xs" className="h-7 gap-1 font-serif" onClick={() => void polish()}>
-                <RotateCw className="h-3.5 w-3.5" /> 重新生成
+                <RotateCw className="h-3.5 w-3.5" /> {t("image.studio.assist.regenerate")}
               </Button>
               <SaveAsTemplateButton prompt={result.text} />
               <Button type="button" variant="ghost" size="xs" className="h-7 font-serif text-muted-foreground" onClick={() => setResult(null)}>
-                放弃
+                {t("image.studio.assist.discard")}
               </Button>
             </div>
           </div>
@@ -443,18 +447,18 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 font-serif text-xs font-semibold text-muted-foreground">
           <Wand2 className="h-3.5 w-3.5 text-[#b83b38] dark:text-[#d94f4b]" />
-          AI 润色
+          {t("image.studio.assist.title")}
         </span>
         <div className="flex items-center gap-0.5">
           {state.data && (
             <Button type="button" variant="ghost" size="xs" className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-              onClick={() => setInstructionOpen(true)} title="修改发给模型的润色指令">
+              onClick={() => setInstructionOpen(true)} title={t("image.studio.assist.instructionHint")}>
               <Settings2 className="h-3.5 w-3.5" />
-              {state.data.settings.instruction ? "自定义指令" : "润色指令"}
+              {state.data.settings.instruction ? t("image.studio.assist.customInstruction") : t("image.studio.assist.instruction")}
             </Button>
           )}
           <Button type="button" size="icon" variant="ghost" className="h-6 w-6 text-muted-foreground hover:text-foreground"
-            aria-label="收起 AI 润色" onClick={onClose}>
+            aria-label={t("image.studio.assist.close")} onClick={onClose}>
             <X className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -469,7 +473,7 @@ export function PromptAssistPanel({ prompt, references, onPromptChange, onClose,
           onSave={async instruction => {
             if (await saveSettings({ ...state.data!.settings, instruction })) {
               setInstructionOpen(false);
-              toast({ title: instruction ? "已保存自定义润色指令" : "已恢复默认润色指令", variant: "success" });
+              toast({ title: instruction ? t("image.studio.assist.instructionSaved") : t("image.studio.assist.instructionReset"), variant: "success" });
             }
           }}
         />
@@ -489,6 +493,7 @@ function MaterialPicker({ categories, ticked, disabled, onChange, onManage }: {
   onChange: (materials: string[]) => void;
   onManage: () => void;
 }) {
+  const { t } = useTranslation();
   const [openId, setOpenId] = useState<string | null>(null);
   const open = categories.find(group => group.id === openId);
   const entryOf = (group: PromptGroup) => ticked.find(entry => entry.group.id === group.id);
@@ -514,11 +519,11 @@ function MaterialPicker({ categories, ticked, disabled, onChange, onManage }: {
   return (
     <div data-prompt-assist-materials className="space-y-1.5 font-serif text-xs">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-muted-foreground" title="勾选的分类整类发给模型；点分类旁的箭头可以只勾其中几条。模型按画面挑选合适的素材写进提示词，勾得越多，每次润色用的 token 越多。素材在下方画谱的「素材」页管理">
-          参考素材{ticked.length > 0 && (
+        <span className="text-muted-foreground" title={t("image.studio.assist.materialsHint")}>
+          {t("image.studio.assist.materials")}{ticked.length > 0 && (
             <span className={cn("font-sans text-[10px] tabular-nums", tooMany && "font-semibold text-destructive")}
-              title={tooMany ? `超过单次润色约 ${MAX_MATERIAL_CHARS} 字的上限，请少勾一些` : undefined}>
-              {" "}· 约 {tickedChars} 字{tooMany && "，超出上限"}
+              title={tooMany ? t("image.studio.assist.tooManyHint", { max: MAX_MATERIAL_CHARS }) : undefined}>
+              {" "}· {t("image.studio.assist.approxChars", { count: tickedChars })}{tooMany && t("image.studio.assist.overLimit")}
             </span>
           )}
         </span>
@@ -532,11 +537,11 @@ function MaterialPicker({ categories, ticked, disabled, onChange, onManage }: {
               state ? "border-[#b83b38]/35 bg-[#b83b38]/[0.05] dark:border-[#d94f4b]/35" : "border-border/60 bg-background/60 text-muted-foreground",
               expanded && "ring-1 ring-[#b83b38]/30",
             )}>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 py-1 pl-2 pr-1" title={`${group.templates.length} 条素材`}>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 py-1 pl-2 pr-1" title={t("image.studio.assist.groupCount", { count: group.templates.length })}>
                 <Checkbox
                   checked={state}
                   disabled={disabled}
-                  aria-label={`参考素材：${group.name}`}
+                  aria-label={t("image.studio.assist.materialGroup", { name: group.name })}
                   onCheckedChange={next => replace(group, next === true ? group.templates.map(item => item.id) : [])}
                   className={cn("h-3.5 w-3.5", box)}
                 />
@@ -545,35 +550,35 @@ function MaterialPicker({ categories, ticked, disabled, onChange, onManage }: {
                   {entry && !entry.whole ? `${entry.items.length}/${group.templates.length}` : group.templates.length}
                 </span>
               </label>
-              <button type="button" aria-expanded={expanded} aria-label={`挑选${group.name}里的素材`}
-                title="只勾其中几条" onClick={() => setOpenId(expanded ? null : group.id)}
+              <button type="button" aria-expanded={expanded} aria-label={t("image.studio.assist.pickFrom", { name: group.name })}
+                title={t("image.studio.assist.pickSome")} onClick={() => setOpenId(expanded ? null : group.id)}
                 className="rounded-r-md px-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground">
                 <ChevronDown className={cn("h-3 w-3 transition-transform", expanded && "rotate-180")} />
               </button>
             </span>
           );
         })}
-        {categories.length === 0 && <span className="text-[11px] text-muted-foreground">素材库是空的</span>}
+        {categories.length === 0 && <span className="text-[11px] text-muted-foreground">{t("image.studio.assist.noMaterials")}</span>}
         {ticked.length > 0 && (
           <button type="button" disabled={disabled} onClick={() => onChange([])}
             className="rounded px-1 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-50">
-            清空
+            {t("image.studio.common.clear")}
           </button>
         )}
-        <button type="button" onClick={onManage} title="在下方画谱的素材页增删、修改素材和分类"
+        <button type="button" onClick={onManage} title={t("image.studio.assist.manageHint")}
           className="inline-flex items-center gap-1 rounded px-1 text-[11px] text-muted-foreground hover:text-[#b83b38] dark:hover:text-[#fca5a5]">
-          <BookOpen className="h-3 w-3" /> 管理素材
+          <BookOpen className="h-3 w-3" /> {t("image.studio.assist.manage")}
         </button>
       </div>
       {open && (
         <div data-prompt-assist-category={open.name} className="rounded-lg border border-[#b83b38]/25 bg-background/70 p-2">
           <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <span className="min-w-0 truncate">{open.name} · 只有勾上的几条会发给模型</span>
+            <span className="min-w-0 truncate">{t("image.studio.assist.someOnly", { name: open.name })}</span>
             <span className="flex shrink-0 items-center gap-1">
               <button type="button" disabled={disabled} className="rounded px-1 hover:text-foreground disabled:opacity-50"
-                onClick={() => replace(open, open.templates.map(item => item.id))}>全选</button>
+                onClick={() => replace(open, open.templates.map(item => item.id))}>{t("image.studio.common.selectAll")}</button>
               <button type="button" disabled={disabled} className="rounded px-1 hover:text-foreground disabled:opacity-50"
-                onClick={() => replace(open, [])}>全不选</button>
+                onClick={() => replace(open, [])}>{t("image.studio.common.selectNone")}</button>
             </span>
           </div>
           <div className="flex max-h-48 flex-wrap gap-1 overflow-y-auto overscroll-contain">
@@ -584,7 +589,7 @@ function MaterialPicker({ categories, ticked, disabled, onChange, onManage }: {
                   "inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border px-1.5 py-0.5",
                   on ? "border-[#b83b38]/35 bg-[#b83b38]/[0.05] dark:border-[#d94f4b]/35" : "border-border/50 text-muted-foreground",
                 )}>
-                  <Checkbox checked={on} disabled={disabled} aria-label={`参考素材：${open.name} · ${item.title}`}
+                  <Checkbox checked={on} disabled={disabled} aria-label={t("image.studio.assist.materialItem", { group: open.name, title: item.title })}
                     onCheckedChange={next => toggleItem(open, item.id, next === true)} className={cn("h-3 w-3", box)} />
                   <span className="truncate">{item.title}</span>
                 </label>
@@ -605,6 +610,7 @@ function InstructionDialog({ open, settings, defaultInstruction, onClose, onSave
   onClose: () => void;
   onSave: (instruction: string) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -623,9 +629,9 @@ function InstructionDialog({ open, settings, defaultInstruction, onClose, onSave
     <Dialog open={open} onOpenChange={next => !next && !saving && onClose()}>
       <DialogContent className="max-w-2xl gap-4" onKeyDown={editorKeys(() => void save())}>
         <DialogHeader>
-          <DialogTitle className="font-serif">润色指令</DialogTitle>
+          <DialogTitle className="font-serif">{t("image.studio.assist.instruction")}</DialogTitle>
           <DialogDescription className="font-serif text-xs">
-            作为系统提示词发给润色模型。写下你习惯的风格、语言或结构；每次润色时填的额外要求会附在提示词后面。
+            {t("image.studio.assist.instructionDesc")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
@@ -636,7 +642,7 @@ function InstructionDialog({ open, settings, defaultInstruction, onClose, onSave
           </div>
           <Textarea
             value={text}
-            aria-label="润色指令"
+            aria-label={t("image.studio.assist.instruction")}
             onChange={event => setText(event.target.value)}
             className="h-[clamp(10rem,40vh,26rem)] resize-y bg-background/90 font-serif text-sm leading-relaxed"
           />
@@ -644,12 +650,12 @@ function InstructionDialog({ open, settings, defaultInstruction, onClose, onSave
         <DialogFooter className="items-center gap-2 sm:justify-between">
           <Button type="button" variant="ghost" size="sm" className="font-serif" onClick={() => setText(defaultInstruction)}
             disabled={text === defaultInstruction}>
-            恢复默认
+            {t("image.studio.assist.restoreDefault")}
           </Button>
           <div className="flex gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>取消</Button>
+            <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
             <Button type="button" size="sm" className="ink-generate-button text-white" onClick={() => void save()} disabled={invalid || saving}>
-              {saving ? "保存中…" : "保存指令"}
+              {saving ? t("image.studio.common.saving") : t("image.studio.assist.saveInstruction")}
             </Button>
           </div>
         </DialogFooter>

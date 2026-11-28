@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ type InkModelComboboxProps = {
 };
 
 export function InkModelCombobox({ value, options, onChange }: InkModelComboboxProps) {
+  const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -68,7 +70,7 @@ export function InkModelCombobox({ value, options, onChange }: InkModelComboboxP
       />
       <button
         type="button"
-        aria-label={open ? "收起模型选项" : "展开模型选项"}
+        aria-label={open ? t("image.studio.combobox.collapse") : t("image.studio.combobox.expand")}
         aria-expanded={open}
         onMouseDown={event => event.preventDefault()}
         onClick={() => {
@@ -83,10 +85,10 @@ export function InkModelCombobox({ value, options, onChange }: InkModelComboboxP
         <div
           id="image-model-options"
           role="listbox"
-          aria-label="可用生图模型"
+          aria-label={t("image.studio.combobox.listLabel")}
           className="ink-combobox-content"
         >
-          <div className="ink-combobox-heading">可用模型</div>
+          <div className="ink-combobox-heading">{t("image.studio.combobox.heading")}</div>
           <div className="max-h-52 overflow-y-auto p-1.5 ink-combobox-scroll">
             {filteredOptions.length > 0 ? filteredOptions.map(option => (
               <button
@@ -102,12 +104,12 @@ export function InkModelCombobox({ value, options, onChange }: InkModelComboboxP
               </button>
             )) : (
               <p className="px-3 py-5 text-center font-serif text-xs text-muted-foreground">
-                无匹配模型，可直接使用当前输入
+                {t("image.studio.combobox.noMatch")}
               </p>
             )}
           </div>
           {query.trim() && !options.some(option => option.toLocaleLowerCase() === query.trim().toLocaleLowerCase()) && (
-            <div className="ink-combobox-note">按 Enter 保留自定义模型名称</div>
+            <div className="ink-combobox-note">{t("image.studio.combobox.enterHint")}</div>
           )}
         </div>
       )}

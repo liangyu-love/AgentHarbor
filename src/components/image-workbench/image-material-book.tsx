@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, FolderInput, FolderOpen, FolderPlus, ImagePlus, Loader2, Pencil, Plus, RotateCw, Trash2, X } from "lucide-react";
@@ -25,6 +26,7 @@ const THUMB_EDGE = 320;
 
 /** One picture's thumbnail, read once and kept for the session. */
 function MaterialThumb({ item }: { item: ImageMaterial }) {
+  const { t } = useTranslation();
   const thumb = useQuery({
     queryKey: ["image-material-thumb", item.id],
     queryFn: () => api.image.loadImageMaterial(item.id, THUMB_EDGE),
@@ -35,7 +37,7 @@ function MaterialThumb({ item }: { item: ImageMaterial }) {
   }
   return (
     <span className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">
-      {thumb.isError ? "读取失败" : <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+      {thumb.isError ? t("image.studio.imgbook.thumbFailed") : <Loader2 className="h-3.5 w-3.5 animate-spin" />}
     </span>
   );
 }
@@ -62,6 +64,7 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
   onAddReferences: (references: Omit<ReferenceImage, "key">[]) => number;
   onRemoveReference: (key: string) => void;
 }) {
+  const { t } = useTranslation();
   const library = useImageMaterials();
   const { groups } = library;
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -83,7 +86,7 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
     if (ids.length === 0 || !target) return;
     if (await library.moveItems(ids, groupId)) {
       selection.clear();
-      toast({ title: `已移动 ${ids.length} 张图片到「${target.name}」`, variant: "success" });
+      toast({ title: t("image.studio.imgbook.moved", { count: ids.length, group: target.name }), variant: "success" });
     }
   };
   const materialDrag = useMaterialDrag({ groupId: active?.id, onDrop: (ids, groupId) => void moveTo(ids, groupId) });
@@ -117,7 +120,7 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
       const src = await api.image.loadImageMaterial(item.id);
       onAddReferences([{ src, materialId: item.id, name: item.name, note: item.note }]);
     } catch (cause) {
-      toast({ title: "未能载入图片", description: formatInvokeError(cause), variant: "destructive" });
+      toast({ title: t("image.studio.imgbook.loadFailed"), description: formatInvokeError(cause), variant: "destructive" });
     } finally {
       setPicking(null);
     }
@@ -130,18 +133,18 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
       await navigator.clipboard.write([new ClipboardItem({
         "image/png": api.image.loadImageMaterial(item.id).then(pngBlob),
       })]);
-      toast({ title: "已复制图片", description: item.name });
+      toast({ title: t("image.studio.imgbook.copied"), description: item.name });
     } catch (cause) {
-      toast({ title: "未能复制图片", description: formatInvokeError(cause), variant: "destructive" });
+      toast({ title: t("image.studio.imgbook.copyFailed"), description: formatInvokeError(cause), variant: "destructive" });
     }
   };
 
   const confirmDeleteGroup = (group: ImageMaterialGroup) => setConfirm({
-    title: `删除分组「${group.name}」？`,
+    title: t("image.studio.imgbook.deleteGroupTitle", { name: group.name }),
     description: group.items.length > 0
-      ? `其中 ${group.items.length} 张图片会从素材文件夹一并删除，且无法恢复。`
-      : "这个分组还没有图片。",
-    confirmLabel: "删除分组",
+      ? t("image.studio.imgbook.deleteGroupDesc", { count: group.items.length })
+      : t("image.studio.imgbook.groupEmptyShort"),
+    confirmLabel: t("image.studio.imgbook.deleteGroup"),
     destructive: true,
     onConfirm: () => {
       setConfirm(null);
@@ -153,9 +156,9 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
     const items = activeItems.filter(item => ids.includes(item.id));
     if (items.length === 0) return;
     setConfirm({
-      title: items.length === 1 ? `删除图片「${items[0].name}」？` : `删除选中的 ${items.length} 张图片？`,
-      description: "图片会从素材文件夹删除，且无法恢复；已加入参考图的不受影响。",
-      confirmLabel: items.length === 1 ? "删除图片" : `删除 ${items.length} 张`,
+      title: items.length === 1 ? t("image.studio.imgbook.deleteOneTitle", { name: items[0].name }) : t("image.studio.imgbook.deleteManyTitle", { count: items.length }),
+      description: t("image.studio.imgbook.deleteDesc"),
+      confirmLabel: items.length === 1 ? t("image.studio.selection.deleteOne") : t("image.studio.selection.deleteMany", { count: items.length }),
       destructive: true,
       onConfirm: () => {
         setConfirm(null);
@@ -186,9 +189,9 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
     const selected = await library.pickDirectory();
     if (!selected || await library.moveTo(selected) !== "shared") return;
     setConfirm({
-      title: "和历史画册用同一个文件夹？",
-      description: "这个文件夹正被历史画册使用。合用后素材图片也会出现在画册里，在画册里删除一张，素材里的那张也会一起删掉。",
-      confirmLabel: "仍然使用",
+      title: t("image.studio.imgbook.shareTitle"),
+      description: t("image.studio.imgbook.shareDesc"),
+      confirmLabel: t("image.studio.imgbook.shareConfirm"),
       onConfirm: () => {
         setConfirm(null);
         void library.moveTo(selected, true);
@@ -200,7 +203,7 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
     try {
       await api.openPath(library.directory);
     } catch (cause) {
-      toast({ title: "无法打开素材文件夹", description: formatInvokeError(cause), variant: "destructive" });
+      toast({ title: t("image.studio.imgbook.openFolderFailed"), description: formatInvokeError(cause), variant: "destructive" });
     }
   };
 
@@ -208,9 +211,9 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
     if (library.loadError) {
       return (
         <div role="alert" className="flex flex-col items-center gap-2 py-6 text-center">
-          <p className="font-serif text-xs text-destructive">图片素材读取失败：{library.loadError}</p>
+          <p className="font-serif text-xs text-destructive">{t("image.studio.imgbook.readFailed", { error: library.loadError })}</p>
           <Button type="button" variant="outline" size="xs" className="gap-1 font-serif" onClick={library.reload}>
-            <RotateCw className="h-3 w-3" /> 重新读取
+            <RotateCw className="h-3 w-3" /> {t("image.studio.common.reload")}
           </Button>
         </div>
       );
@@ -218,13 +221,13 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
     if (!library.ready) {
       return (
         <p className="py-6 text-center font-serif text-xs text-muted-foreground">
-          {library.loading ? "正在展开图片素材…" : "图片素材保存在本机，仅在桌面端可用。"}
+          {library.loading ? t("image.studio.imgbook.loading") : t("image.studio.imgbook.desktopOnly")}
         </p>
       );
     }
     return (
       <>
-        <div role="tablist" aria-label="图片分组" className={cn(
+        <div role="tablist" aria-label={t("image.studio.imgbook.groups")} className={cn(
           "flex flex-wrap gap-1 rounded-lg bg-background/45 p-1 ring-1 ring-border/45",
           groupSort.drag && "select-none",
         )}>
@@ -232,7 +235,7 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
             const selected = group.id === active?.id;
             if (naming?.groupId === group.id) {
               return (
-                <GroupNameInput key={group.id} label="分组" initial={group.name} taken={name => nameTaken(name, group.id)}
+                <GroupNameInput key={group.id} label={t("image.studio.imgbook.groupLabel")} initial={group.name} taken={name => nameTaken(name, group.id)}
                   onSubmit={name => void submitGroupName(name)} onCancel={() => setNaming(null)} />
               );
             }
@@ -247,7 +250,7 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
                 aria-selected={selected}
                 data-image-material-group={group.name}
                 data-material-drop={group.id}
-                title="单击切换 · 双击重命名 · 拖动或 Alt + ←→ 排序 · 把图片拖到这里可移入"
+                title={t("image.studio.imgbook.tabHint")}
                 onClick={() => setActiveId(group.id)}
                 onDoubleClick={() => setNaming({ groupId: group.id })}
                 {...groupSort.handleProps(index, groups.length)}
@@ -268,7 +271,7 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
             );
           })}
           {naming?.groupId === null ? (
-            <GroupNameInput label="分组" initial="" taken={name => nameTaken(name, null)}
+            <GroupNameInput label={t("image.studio.imgbook.groupLabel")} initial="" taken={name => nameTaken(name, null)}
               onSubmit={name => void submitGroupName(name)} onCancel={() => setNaming(null)} />
           ) : (
             <button
@@ -277,38 +280,38 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
               disabled={groups.length >= IMAGE_MATERIAL_LIMITS.groups}
               className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-dashed border-border/70 px-2 font-serif text-[11px] text-muted-foreground outline-none transition-colors hover:border-[#b83b38]/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-[#b83b38]/35 disabled:opacity-50"
             >
-              <Plus className="h-3 w-3" /> 新建分组
+              <Plus className="h-3 w-3" /> {t("image.studio.imgbook.newGroup")}
             </button>
           )}
         </div>
         {!active ? (
           <p className="mx-auto max-w-xs py-6 text-center font-serif text-xs leading-relaxed text-muted-foreground">
-            把自己准备的参考图收在这里：人物、服装、姿势、背景……先建一个分组，再添加图片。点一下图片就会加入图生图的参考图。
+            {t("image.studio.imgbook.empty")}
           </p>
         ) : (
           <>
             {selection.ids.length > 0 ? (
-              <div role="toolbar" aria-label="选中的图片" data-material-selection
+              <div role="toolbar" aria-label={t("image.studio.imgbook.selected")} data-material-selection
                 className="flex min-h-6 items-center justify-between gap-2 rounded-md bg-[#b83b38]/[0.07] px-2 py-0.5 dark:bg-[#d94f4b]/10">
                 <p className="min-w-0 truncate font-serif text-[11px] text-[#b83b38] dark:text-[#fca5a5]">
-                  已选 {selection.ids.length} 张 · 点图片继续选，Esc 退出
+                  {t("image.studio.imgbook.selectionBar", { count: selection.ids.length })}
                 </p>
                 <div className="flex shrink-0 items-center gap-0.5">
                   <MoveToButton groups={groups} groupId={active.id} onMove={target => void moveTo(selection.ids, target)}>
                     <Button type="button" variant="ghost" size="xs" className="h-6 gap-1 px-1.5 font-serif text-[11px]">
-                      <FolderInput className="h-3.5 w-3.5" /> 移动到
+                      <FolderInput className="h-3.5 w-3.5" /> {t("image.studio.selection.moveTo")}
                     </Button>
                   </MoveToButton>
                   <Button type="button" variant="ghost" size="xs" className="h-6 gap-1 px-1.5 font-serif text-[11px] hover:text-destructive"
                     onClick={() => confirmDeleteItems(selection.ids)}>
-                    <Trash2 className="h-3.5 w-3.5" /> 删除
+                    <Trash2 className="h-3.5 w-3.5" /> {t("common.delete")}
                   </Button>
                   <Button type="button" variant="ghost" size="xs" className="h-6 px-1.5 font-serif text-[11px] text-muted-foreground"
                     onClick={selection.selectAll}>
-                    全选
+                    {t("image.studio.common.selectAll")}
                   </Button>
                   <Button type="button" size="icon" variant="ghost" className="h-6 w-6 text-muted-foreground"
-                    title="取消选择" aria-label="取消选择" onClick={selection.clear}>
+                    title={t("image.studio.imgbook.clearSelection")} aria-label={t("image.studio.imgbook.clearSelection")} onClick={selection.clear}>
                     <X className="h-3 w-3" />
                   </Button>
                 </div>
@@ -316,50 +319,50 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
             ) : (
               <div className="flex items-center justify-between gap-2">
                 <p className="min-w-0 truncate font-serif text-[11px] text-muted-foreground"
-                  title="点图片加入或移出参考图 · Ctrl / Shift + 点击多选 · 右键或拖到分组上移动">
-                  {active.items.length} 张图片{active.items.length > 0 && " · 点击加入参考图 · Ctrl / Shift 多选 · 右键或拖到分组可移动"}
+                  title={t("image.studio.imgbook.itemsHint")}>
+                  {t("image.studio.imgbook.count", { count: active.items.length })}{active.items.length > 0 && t("image.studio.imgbook.countHint")}
                 </p>
                 <div className="flex shrink-0 items-center gap-0.5">
                   <Button type="button" variant="ghost" size="xs"
                     className="h-6 gap-1 px-1.5 font-serif text-[11px] text-muted-foreground hover:text-[#b83b38] dark:hover:text-[#fca5a5]"
                     disabled={adding || library.itemCount >= IMAGE_MATERIAL_LIMITS.items}
                     onClick={() => inputRef.current?.click()}>
-                    {adding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />} 添加图片
+                    {adding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />} {t("image.studio.imgbook.addImages")}
                   </Button>
                   <Button type="button" variant="ghost" size="xs"
                     className="h-6 gap-1 px-1.5 font-serif text-[11px] text-muted-foreground hover:text-[#b83b38] dark:hover:text-[#fca5a5]"
-                    title="导入一个文件夹里的全部图片；子文件夹会放进同名分组"
+                    title={t("image.studio.imgbook.importFolderHint")}
                     disabled={adding || library.itemCount >= IMAGE_MATERIAL_LIMITS.items}
                     onClick={() => void importFolder()}>
-                    <FolderPlus className="h-3.5 w-3.5" /> 导入文件夹
+                    <FolderPlus className="h-3.5 w-3.5" /> {t("image.studio.imgbook.importFolder")}
                   </Button>
                   <Button type="button" size="icon" variant="ghost" className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                    title="重命名分组" aria-label="重命名分组" onClick={() => setNaming({ groupId: active.id })}>
+                    title={t("image.studio.imgbook.renameGroup")} aria-label={t("image.studio.imgbook.renameGroup")} onClick={() => setNaming({ groupId: active.id })}>
                     <Pencil className="h-3 w-3" />
                   </Button>
                   <Button type="button" size="icon" variant="ghost" className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                    title="删除分组" aria-label="删除分组" onClick={() => confirmDeleteGroup(active)}>
+                    title={t("image.studio.imgbook.deleteGroup")} aria-label={t("image.studio.imgbook.deleteGroup")} onClick={() => confirmDeleteGroup(active)}>
                     <Trash2 className="h-3 w-3" />
                   </Button>
                 </div>
               </div>
             )}
             <input ref={inputRef} type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" className="hidden"
-              aria-label="添加图片素材"
+              aria-label={t("image.studio.imgbook.addMaterials")}
               onChange={event => {
                 void addFiles(Array.from(event.target.files ?? []));
                 event.target.value = "";
               }} />
             {active.items.length === 0 ? (
               <p className="py-6 text-center font-serif text-xs leading-relaxed text-muted-foreground">
-                这个分组还没有图片。点「添加图片」选入 PNG / JPG / WebP，一次最多 {IMAGE_MATERIAL_LIMITS.add} 张；
-                <br />或「导入文件夹」一次导入整个文件夹，子文件夹会放进同名分组。
-                <br />文件名会成为图片的名字，可以再改名、写备注，AI 润色时模型会读到。
+                {t("image.studio.imgbook.groupEmpty1", { max: IMAGE_MATERIAL_LIMITS.add })}
+                <br />{t("image.studio.imgbook.groupEmpty2")}
+                <br />{t("image.studio.imgbook.groupEmpty3")}
               </p>
             ) : (
               <div
                 role="group"
-                aria-label={`${active.name} 的图片`}
+                aria-label={t("image.studio.imgbook.groupImages", { name: active.name })}
                 className={cn(
                   "grid max-h-96 grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 overflow-y-auto overscroll-contain pr-1",
                   materialDrag.drag && "cursor-grabbing select-none",
@@ -384,8 +387,8 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
                       <button
                         type="button"
                         aria-pressed={isChosen}
-                        aria-label={(isChosen ? `${item.name}：已是图${index + 1}，点击移出参考图` : `${item.name}：加入参考图`)
-                          + (picked ? "（已选中）" : "")}
+                        aria-label={(isChosen ? t("image.studio.imgbook.itemChosen", { name: item.name, index: index + 1 }) : t("image.studio.imgbook.itemAdd", { name: item.name }))
+                          + (picked ? t("image.studio.imgbook.itemPicked") : "")}
                         data-picked={picked || undefined}
                         title={item.note || item.name}
                         disabled={(!isChosen && references.length >= MAX_REFERENCES && selection.ids.length === 0) || picking === item.id}
@@ -410,7 +413,7 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
                       </button>
                       {isChosen && (
                         <span className="pointer-events-none absolute left-1 top-1 inline-flex items-center gap-0.5 rounded bg-[#b83b38] px-1 font-sans text-[10px] font-semibold text-white">
-                          <Check className="h-2.5 w-2.5" /> 图{index + 1}
+                          <Check className="h-2.5 w-2.5" /> {t("image.studio.refs.imageN", { index: index + 1 })}
                         </span>
                       )}
                       {picked && (
@@ -423,11 +426,11 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
                       )}
                       {selection.ids.length === 0 && (
                         <div className="absolute right-1 top-1 flex gap-0.5 opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100">
-                          <button type="button" aria-label={`编辑「${item.name}」`} title="改名 / 备注" onClick={() => setEditing(item)}
+                          <button type="button" aria-label={t("image.studio.imgbook.editItem", { name: item.name })} title={t("image.studio.selection.edit")} onClick={() => setEditing(item)}
                             className="rounded bg-background/90 p-0.5 text-muted-foreground shadow-sm ring-1 ring-border/60 hover:text-foreground">
                             <Pencil className="h-3 w-3" />
                           </button>
-                          <button type="button" aria-label={`删除「${item.name}」`} title="删除图片" onClick={() => confirmDeleteItems([item.id])}
+                          <button type="button" aria-label={t("image.studio.imgbook.deleteItem", { name: item.name })} title={t("image.studio.selection.deleteOne")} onClick={() => confirmDeleteItems([item.id])}
                             className="rounded bg-background/90 p-0.5 text-muted-foreground shadow-sm ring-1 ring-border/60 hover:text-destructive">
                             <Trash2 className="h-3 w-3" />
                           </button>
@@ -447,17 +450,17 @@ export function ImageMaterialBook({ onKindChange, collapsed, onCollapsedChange, 
 
   return (
     <div data-prompt-library className="space-y-2.5 rounded-xl bg-black/[0.025] p-2.5 ring-1 ring-border/50 dark:bg-white/[0.02] sm:space-y-3 sm:p-3">
-      <BookHeader kind="images" onKindChange={onKindChange} count={library.itemCount} countLabel="张图片"
+      <BookHeader kind="images" onKindChange={onKindChange} count={library.itemCount} countLabel={t("image.studio.imgbook.countLabel")}
         collapsed={collapsed} onCollapsedChange={onCollapsedChange}
         actions={library.ready && library.directory && (
           <>
             <Button type="button" variant="ghost" size="xs" className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-              title="换一个文件夹存放图片素材，现有素材会一起搬过去" onClick={() => void changeFolder()}>
-              <FolderInput className="h-3.5 w-3.5" /> 位置
+              title={t("image.studio.imgbook.changeFolderHint")} onClick={() => void changeFolder()}>
+              <FolderInput className="h-3.5 w-3.5" /> {t("image.studio.imgbook.location")}
             </Button>
             <Button type="button" variant="ghost" size="xs" className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-              title={`在资源管理器中打开：${library.directory}`} onClick={() => void openFolder()}>
-              <FolderOpen className="h-3.5 w-3.5" /> 文件夹
+              title={t("image.studio.imgbook.openFolderHint", { path: library.directory })} onClick={() => void openFolder()}>
+              <FolderOpen className="h-3.5 w-3.5" /> {t("image.studio.imgbook.folder")}
             </Button>
           </>
         )} />
@@ -481,6 +484,7 @@ function ImageMaterialDialog({ item, onClose, onSave }: {
   onClose: () => void;
   onSave: (fields: { name: string; note: string }) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -499,9 +503,9 @@ function ImageMaterialDialog({ item, onClose, onSave }: {
     <Dialog open={item !== null} onOpenChange={open => !open && !saving && onClose()}>
       <DialogContent className="max-w-md gap-4" onKeyDown={editorKeys(() => void save())}>
         <DialogHeader>
-          <DialogTitle className="font-serif">图片素材</DialogTitle>
+          <DialogTitle className="font-serif">{t("image.studio.imgbook.dialogTitle")}</DialogTitle>
           <DialogDescription className="font-serif text-xs">
-            名字和备注会随图片一起发给润色模型，比如「白色水手服」「只参考姿势」。
+            {t("image.studio.imgbook.dialogDesc")}
           </DialogDescription>
         </DialogHeader>
         {item && (
@@ -510,18 +514,18 @@ function ImageMaterialDialog({ item, onClose, onSave }: {
               <MaterialThumb item={item} />
             </div>
             <div className="min-w-0 flex-1 space-y-2">
-              <Input value={name} maxLength={IMAGE_MATERIAL_LIMITS.name} aria-label="图片名字" placeholder="名字"
+              <Input value={name} maxLength={IMAGE_MATERIAL_LIMITS.name} aria-label={t("image.studio.imgbook.nameLabel")} placeholder={t("image.studio.imgbook.namePlaceholder")}
                 onChange={event => setName(event.target.value)} className="h-8 font-serif text-xs font-semibold" />
-              <Textarea value={note} maxLength={IMAGE_MATERIAL_LIMITS.note} aria-label="图片备注"
-                placeholder="备注（可选）：这张图要参考什么"
+              <Textarea value={note} maxLength={IMAGE_MATERIAL_LIMITS.note} aria-label={t("image.studio.imgbook.noteLabel")}
+                placeholder={t("image.studio.imgbook.notePlaceholder")}
                 onChange={event => setNote(event.target.value)} className="min-h-[4.5rem] resize-y font-serif text-xs" />
             </div>
           </div>
         )}
         <DialogFooter className="gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>取消</Button>
+          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
           <Button type="button" size="sm" className="ink-generate-button text-white" onClick={() => void save()} disabled={!name.trim() || saving}>
-            {saving ? "保存中…" : "保存"}
+            {saving ? t("image.studio.common.saving") : t("common.save")}
           </Button>
         </DialogFooter>
       </DialogContent>

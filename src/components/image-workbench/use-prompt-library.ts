@@ -1,3 +1,4 @@
+import i18n from "@/lib/i18n";
 import { useCallback, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type PromptGroup, type PromptLibrary, type PromptLibraryKind, type PromptTemplate } from "@/lib/api";
@@ -10,16 +11,22 @@ import { isTauriRuntime } from "@/lib/tauri-runtime";
 /** What each book of the 画谱 is called, and where it is kept in the query cache. */
 export const LIBRARY_BOOKS = {
   prompts: {
-    key: queryKeys.imagePromptLibrary, name: "画谱", item: "模版", unit: "个", group: "分组",
-    note: "备注", content: "提示词", file: "agentharbor-prompts.json", presets: "预置模版",
-    notePlaceholder: "用途、适合的模型、要避开的坑…",
-    contentPlaceholder: "描述画面主体、构图、光线和风格…",
+    key: queryKeys.imagePromptLibrary, file: "agentharbor-prompts.json",
+    get name() { return i18n.t("image.studio.book.prompts.name"); }, get item() { return i18n.t("image.studio.book.prompts.item"); },
+    get group() { return i18n.t("image.studio.book.prompts.group"); }, get note() { return i18n.t("image.studio.book.prompts.note"); },
+    get content() { return i18n.t("image.studio.book.prompts.content"); }, get presets() { return i18n.t("image.studio.book.prompts.presets"); },
+    get countLabel() { return i18n.t("image.studio.book.prompts.countLabel"); }, get unit() { return i18n.t("image.studio.book.prompts.unit"); },
+    get notePlaceholder() { return i18n.t("image.studio.book.prompts.notePlaceholder"); },
+    get contentPlaceholder() { return i18n.t("image.studio.book.prompts.contentPlaceholder"); },
   },
   materials: {
-    key: queryKeys.imagePromptMaterials, name: "素材", item: "素材", unit: "条", group: "分类",
-    note: "简介", content: "内容", file: "agentharbor-materials.json", presets: "预置素材",
-    notePlaceholder: "适合什么画面，AI 挑选时会参考",
-    contentPlaceholder: "写进提示词的描述片段，如：藏青色水手服上衣，白色水手领，深色百褶短裙",
+    key: queryKeys.imagePromptMaterials, file: "agentharbor-materials.json",
+    get name() { return i18n.t("image.studio.book.materials.name"); }, get item() { return i18n.t("image.studio.book.materials.item"); },
+    get group() { return i18n.t("image.studio.book.materials.group"); }, get note() { return i18n.t("image.studio.book.materials.note"); },
+    get content() { return i18n.t("image.studio.book.materials.content"); }, get presets() { return i18n.t("image.studio.book.materials.presets"); },
+    get countLabel() { return i18n.t("image.studio.book.materials.countLabel"); }, get unit() { return i18n.t("image.studio.book.materials.unit"); },
+    get notePlaceholder() { return i18n.t("image.studio.book.materials.notePlaceholder"); },
+    get contentPlaceholder() { return i18n.t("image.studio.book.materials.contentPlaceholder"); },
   },
 } as const;
 
@@ -128,7 +135,7 @@ export function usePromptLibrary(kind: PromptLibraryKind = "prompts") {
         return true;
       },
       cause => {
-        toast({ title: `${book.name}保存失败`, description: formatInvokeError(cause), variant: "destructive" });
+        toast({ title: i18n.t("image.studio.lib.saveFailed", { name: book.name }), description: formatInvokeError(cause), variant: "destructive" });
         void queryClient.invalidateQueries({ queryKey: libraryKey });
         return false;
       },
@@ -213,12 +220,12 @@ export function usePromptLibrary(kind: PromptLibraryKind = "prompts") {
       const result = await api.image.importPromptLibrary(path, kind);
       queryClient.setQueryData(libraryKey, result.library);
       const extra = [
-        result.groups > 0 && `新增 ${result.groups} 个${book.group}`,
-        result.skipped > 0 && `跳过 ${result.skipped} 条重复或无效内容`,
+        result.groups > 0 && i18n.t("image.studio.lib.groupsAdded", { count: result.groups, group: book.group }),
+        result.skipped > 0 && i18n.t("image.studio.lib.skipped", { count: result.skipped }),
       ].filter(Boolean).join(" · ");
-      toast({ title: `已导入 ${result.templates} ${book.unit}${book.item}`, description: extra || undefined, variant: "success" });
+      toast({ title: i18n.t("image.studio.lib.imported", { count: result.templates, countLabel: book.countLabel }), description: extra || undefined, variant: "success" });
     } catch (cause) {
-      toast({ title: "导入失败", description: formatInvokeError(cause), variant: "destructive" });
+      toast({ title: i18n.t("image.studio.lib.importFailed"), description: formatInvokeError(cause), variant: "destructive" });
     }
   }, [queryClient, kind]);
 
@@ -229,10 +236,10 @@ export function usePromptLibrary(kind: PromptLibraryKind = "prompts") {
       const result = await api.image.addPromptPresets(kind);
       queryClient.setQueryData(libraryKey, result.library);
       toast(result.templates > 0
-        ? { title: `已添加 ${result.templates} ${book.unit}${book.presets}`, description: result.groups > 0 ? `新增 ${result.groups} 个${book.group}` : undefined, variant: "success" }
-        : { title: `${book.presets}都已在${book.name}里了`, variant: "success" });
+        ? { title: i18n.t("image.studio.lib.presetsAdded", { count: result.templates, unit: book.unit, presets: book.presets }), description: result.groups > 0 ? i18n.t("image.studio.lib.groupsAdded", { count: result.groups, group: book.group }) : undefined, variant: "success" }
+        : { title: i18n.t("image.studio.lib.presetsPresent", { presets: book.presets, name: book.name }), variant: "success" });
     } catch (cause) {
-      toast({ title: `添加${book.presets}失败`, description: formatInvokeError(cause), variant: "destructive" });
+      toast({ title: i18n.t("image.studio.lib.presetsFailed", { presets: book.presets }), description: formatInvokeError(cause), variant: "destructive" });
     }
   }, [queryClient, kind]);
 
@@ -243,9 +250,9 @@ export function usePromptLibrary(kind: PromptLibraryKind = "prompts") {
       if (typeof path !== "string") return;
       await saveChains[kind];
       await api.image.exportPromptLibrary(path, kind);
-      toast({ title: `${book.name}已导出`, description: path, variant: "success" });
+      toast({ title: i18n.t("image.studio.lib.exported", { name: book.name }), description: path, variant: "success" });
     } catch (cause) {
-      toast({ title: "导出失败", description: formatInvokeError(cause), variant: "destructive" });
+      toast({ title: i18n.t("image.studio.lib.exportFailed"), description: formatInvokeError(cause), variant: "destructive" });
     }
   }, [kind]);
 

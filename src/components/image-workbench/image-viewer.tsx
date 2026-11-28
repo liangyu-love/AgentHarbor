@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Check, ChevronLeft, ChevronRight, ChevronUp, Copy, Expand, Feather, ImageUp, Info, Loader2, Minus, Plus, Scan, X } from "lucide-react";
 import type { GalleryMeta } from "@/lib/api";
@@ -39,6 +40,7 @@ export function ImageViewer({ src, alt, onClose, meta, takenAt, position, onStep
   onUseAsReference?: (src: string) => void;
 }) {
   const [view, setView] = useState<View>(FIT);
+  const { t } = useTranslation();
   // Fitted width to natural width: the scale that shows real pixels one to one.
   const [actual, setActual] = useState(1);
   const [panning, setPanning] = useState(false);
@@ -206,11 +208,11 @@ export function ImageViewer({ src, alt, onClose, meta, takenAt, position, onStep
 
       {canStep && position && (
         <>
-          <button type="button" data-viewer-toolbar className={cn(sideButton, "left-4")} aria-label="上一张" title="上一张（←）"
+          <button type="button" data-viewer-toolbar className={cn(sideButton, "left-4")} aria-label={t("image.studio.viewer.previous")} title={t("image.studio.viewer.previousKey")}
             disabled={position.index === 0 || loading} onClick={() => onStep?.(-1)}>
             <ChevronLeft className="h-5 w-5" />
           </button>
-          <button type="button" data-viewer-toolbar className={cn(sideButton, "right-4")} aria-label="下一张" title="下一张（→）"
+          <button type="button" data-viewer-toolbar className={cn(sideButton, "right-4")} aria-label={t("image.studio.viewer.next")} title={t("image.studio.viewer.nextKey")}
             disabled={position.index >= position.total - 1 || loading} onClick={() => onStep?.(1)}>
             <ChevronRight className="h-5 w-5" />
           </button>
@@ -219,7 +221,7 @@ export function ImageViewer({ src, alt, onClose, meta, takenAt, position, onStep
 
       {loading && (
         <span role="status" className="absolute left-1/2 top-5 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-xs text-white/85 ring-1 ring-white/10">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" /> 正在载入
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("image.studio.viewer.loading")}
         </span>
       )}
 
@@ -229,41 +231,41 @@ export function ImageViewer({ src, alt, onClose, meta, takenAt, position, onStep
         data-viewer-toolbar
         className="absolute right-5 top-5 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white/80 transition-all hover:scale-105 hover:bg-black/80 hover:text-white active:scale-95"
         onClick={onClose}
-        aria-label="关闭预览"
+        aria-label={t("image.studio.viewer.close")}
       >
         <X className="h-4 w-4" />
       </button>
       <div
         data-viewer-toolbar
         role="toolbar"
-        aria-label="预览工具"
+        aria-label={t("image.studio.viewer.tools")}
         className="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-black/65 px-1.5 py-1 text-white shadow-lg ring-1 ring-white/10"
       >
         <button type="button" className={toolButton} onClick={() => zoom(scale => scale / STEP, true)} disabled={view.scale <= 1}
-          aria-label="缩小" title="缩小（-）">
+          aria-label={t("image.studio.viewer.zoomOut")} title={t("image.studio.viewer.zoomOutKey")}>
           <Minus className="h-4 w-4" />
         </button>
         <span data-viewer-zoom className="min-w-[3.5rem] text-center font-mono text-xs tabular-nums text-white/85" aria-live="polite">
           {percent}%
         </span>
         <button type="button" className={toolButton} onClick={() => zoom(scale => scale * STEP, true)} disabled={view.scale >= maxScale}
-          aria-label="放大" title="放大（+）">
+          aria-label={t("image.studio.viewer.zoomIn")} title={t("image.studio.viewer.zoomInKey")}>
           <Plus className="h-4 w-4" />
         </button>
         <span className="mx-1 h-4 w-px bg-white/20" aria-hidden />
-        <button type="button" className={toolButton} onClick={() => setView(FIT)} aria-label="适应窗口" title="适应窗口（0）">
+        <button type="button" className={toolButton} onClick={() => setView(FIT)} aria-label={t("image.studio.viewer.fit")} title={t("image.studio.viewer.fitKey")}>
           <Scan className="h-4 w-4" />
         </button>
-        <button type="button" className={toolButton} onClick={() => zoom(() => actual, true)} aria-label="原始尺寸" title="原始尺寸（1）">
+        <button type="button" className={toolButton} onClick={() => zoom(() => actual, true)} aria-label={t("image.studio.viewer.actual")} title={t("image.studio.viewer.actualKey")}>
           <Expand className="h-4 w-4" />
         </button>
         {onUseAsReference && (
           <>
             <span className="mx-1 h-4 w-px bg-white/20" aria-hidden />
-            <button type="button" onClick={() => onUseAsReference(src)} disabled={loading} title="以这张图做图生图"
+            <button type="button" onClick={() => onUseAsReference(src)} disabled={loading} title={t("image.studio.common.useAsReferenceTitle")}
               className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 font-serif text-xs font-semibold text-white/85 transition-colors hover:bg-[#b83b38]/80 hover:text-white disabled:opacity-35 disabled:hover:bg-transparent">
               <ImageUp className="h-4 w-4" />
-              用作底本
+              {t("image.studio.common.useAsReference")}
             </button>
           </>
         )}
@@ -272,7 +274,7 @@ export function ImageViewer({ src, alt, onClose, meta, takenAt, position, onStep
             {position.index + 1} / {position.total}
           </span>
         )}
-        <span className="hidden px-2 font-serif text-[11px] text-white/55 lg:inline">滚轮缩放 · 拖动平移 · 双击切换</span>
+        <span className="hidden px-2 font-serif text-[11px] text-white/55 lg:inline">{t("image.studio.viewer.gestures")}</span>
       </div>
     </div>
   );
@@ -284,6 +286,7 @@ function ViewerInfo({ meta, takenAt, onUsePrompt }: {
   takenAt?: number;
   onUsePrompt?: (prompt: string) => void;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(true);
   const [unfolded, setUnfolded] = useState(false);
   const [done, setDone] = useState<"used" | "copied" | null>(null);
@@ -299,7 +302,7 @@ function ViewerInfo({ meta, takenAt, onUsePrompt }: {
     return (
       <button type="button" data-viewer-toolbar onClick={() => setOpen(true)}
         className="absolute left-5 top-5 inline-flex h-9 items-center gap-1.5 rounded-full bg-black/60 px-3 text-xs text-white/80 ring-1 ring-white/10 hover:bg-black/80 hover:text-white">
-        <Info className="h-3.5 w-3.5" /> 提示词
+        <Info className="h-3.5 w-3.5" /> {t("image.studio.viewer.prompt")}
       </button>
     );
   }
@@ -307,12 +310,12 @@ function ViewerInfo({ meta, takenAt, onUsePrompt }: {
     <section
       data-viewer-toolbar
       data-viewer-panel
-      aria-label="生成信息"
+      aria-label={t("image.studio.viewer.info")}
       className="absolute left-5 top-5 max-h-[calc(100vh-8.5rem)] w-[min(26rem,calc(100vw-8rem))] cursor-auto select-text overflow-y-auto rounded-2xl bg-black/70 p-3.5 text-white shadow-2xl ring-1 ring-white/10 backdrop-blur-md"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-serif text-xs font-semibold text-white/60">提示词</span>
-        <button type="button" onClick={() => setOpen(false)} aria-label="收起生成信息" title="收起"
+        <span className="font-serif text-xs font-semibold text-white/60">{t("image.studio.viewer.prompt")}</span>
+        <button type="button" onClick={() => setOpen(false)} aria-label={t("image.studio.viewer.hideInfo")} title={t("image.studio.common.collapse")}
           className="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white">
           <ChevronUp className="h-3.5 w-3.5" />
         </button>
@@ -325,32 +328,32 @@ function ViewerInfo({ meta, takenAt, onUsePrompt }: {
       </p>
       {foldable && (
         <button type="button" onClick={() => setUnfolded(!unfolded)} className="mt-0.5 text-[11px] text-white/55 hover:text-white">
-          {unfolded ? "收起" : "展开全文"}
+          {unfolded ? t("image.studio.common.collapse") : t("image.studio.common.expandAll")}
         </button>
       )}
       {meta.revisedPrompt && (
         <details className="mt-2">
-          <summary className="cursor-pointer text-[11px] text-white/55 hover:text-white">模型修订后的提示词</summary>
+          <summary className="cursor-pointer text-[11px] text-white/55 hover:text-white">{t("image.studio.common.revisedPrompt")}</summary>
           <p className="mt-1 whitespace-pre-wrap break-words font-serif text-xs leading-relaxed text-white/75">{meta.revisedPrompt}</p>
         </details>
       )}
       <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] text-white/70">
         {meta.model && <span className={cn(chip, "font-mono")}>{meta.model}</span>}
         {meta.size && <span className={chip}>{sizeLabel(meta.size)}{meta.size !== sizeLabel(meta.size) && ` · ${meta.size}`}</span>}
-        {meta.quality && <span className={chip}>画质 {qualityLabel(meta.quality)}</span>}
+        {meta.quality && <span className={chip}>{t("image.studio.canvas.quality", { quality: qualityLabel(meta.quality) })}</span>}
         {takenAt !== undefined && <span className={chip} title={formatDateTime(takenAt / 1000)}>{formatRelative(takenAt / 1000)}</span>}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {onUsePrompt && (
           <button type="button" className={action} onClick={() => { onUsePrompt(meta.prompt); flash("used"); }}>
             {done === "used" ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Feather className="h-3.5 w-3.5" />}
-            {done === "used" ? "已填入" : "填入提示词"}
+            {done === "used" ? t("image.studio.common.filled") : t("image.studio.common.fillPrompt")}
           </button>
         )}
         <button type="button" className={action}
           onClick={() => void navigator.clipboard.writeText(meta.prompt).then(() => flash("copied"), () => undefined)}>
           {done === "copied" ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-          {done === "copied" ? "已复制" : "复制"}
+          {done === "copied" ? t("image.studio.common.copied") : t("image.studio.common.copy")}
         </button>
         <SaveAsTemplateButton prompt={meta.prompt} className={cn(action, "h-7 font-sans")} />
       </div>

@@ -1,3 +1,5 @@
+import i18n from "@/lib/i18n";
+import { useTranslation } from "react-i18next";
 import { useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -5,9 +7,9 @@ import { cn } from "@/lib/utils";
 import { PROMPT_LIMITS, type LibraryBook } from "./use-prompt-library";
 
 const BOOK_TABS: { kind: LibraryBook; label: string; title: string }[] = [
-  { kind: "prompts", label: "提示词灵感", title: "整段的提示词模版，点一下填入提示词框" },
-  { kind: "materials", label: "素材", title: "服装、动作、视角等描述片段；AI 润色时勾选分类或条目，模型会从中挑选" },
-  { kind: "images", label: "图片", title: "自己准备的参考图片，点一下加入图生图参考图；AI 润色时会连名字和备注一起给模型看" },
+  { kind: "prompts", get label() { return i18n.t("image.studio.library.tabs.prompts.label"); }, get title() { return i18n.t("image.studio.library.tabs.prompts.title"); } },
+  { kind: "materials", get label() { return i18n.t("image.studio.library.tabs.materials.label"); }, get title() { return i18n.t("image.studio.library.tabs.materials.title"); } },
+  { kind: "images", get label() { return i18n.t("image.studio.library.tabs.images.label"); }, get title() { return i18n.t("image.studio.library.tabs.images.title"); } },
 ];
 
 /** The 画谱's title row: the book tabs, a count, the book's own actions and the fold. */
@@ -21,12 +23,13 @@ export function BookHeader({ kind, onKindChange, count, countLabel, collapsed, o
   /** Shown while the book is open. */
   actions?: ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
       <span className="inline-flex min-w-0 items-center gap-1.5 font-serif font-semibold text-muted-foreground">
         <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#b83b38] dark:text-[#d94f4b]" />
-        <span className="shrink-0">画谱 ·</span>
-        <span role="tablist" aria-label="画谱分册" className="inline-flex shrink-0 items-center gap-0.5">
+        <span className="shrink-0">{t("image.studio.library.name")}</span>
+        <span role="tablist" aria-label={t("image.studio.library.books")} className="inline-flex shrink-0 items-center gap-0.5">
           {BOOK_TABS.map(tab => (
             <button key={tab.kind} type="button" role="tab" aria-selected={tab.kind === kind} title={tab.title}
               onClick={() => { onKindChange(tab.kind); onCollapsedChange(false); }}
@@ -50,7 +53,7 @@ export function BookHeader({ kind, onKindChange, count, countLabel, collapsed, o
         {!collapsed && actions}
         <Button type="button" variant="ghost" size="xs" className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
           onClick={() => onCollapsedChange(!collapsed)}>
-          <span>{collapsed ? "展开画谱" : "收起画谱"}</span>
+          <span>{collapsed ? t("image.studio.library.expand") : t("image.studio.library.collapse")}</span>
           {collapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
         </Button>
       </div>
@@ -66,10 +69,11 @@ export function GroupNameInput({ label, initial, taken, onSubmit, onCancel }: {
   onSubmit: (name: string) => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const [value, setValue] = useState(initial);
   const done = useRef(false);
   const name = value.trim();
-  const error = !name ? `${label}名称不能为空` : taken(name) ? `已有同名${label}` : null;
+  const error = !name ? t("image.studio.library.nameRequired", { label }) : taken(name) ? t("image.studio.library.nameTaken", { label }) : null;
   const finish = (keep: boolean) => {
     if (done.current) return;
     done.current = true;
@@ -94,10 +98,10 @@ export function GroupNameInput({ label, initial, taken, onSubmit, onCancel }: {
         }
       }}
       onBlur={() => finish(true)}
-      placeholder={`${label}名称`}
-      aria-label={`${label}名称`}
+      placeholder={t("image.studio.library.namePlaceholder", { label })}
+      aria-label={t("image.studio.library.namePlaceholder", { label })}
       aria-invalid={Boolean(error && name)}
-      title={error && name ? error : "回车确认 · Esc 取消"}
+      title={error && name ? error : t("image.studio.library.nameKeys")}
       className={cn(
         "h-7 w-32 rounded-md border bg-background px-2 font-serif text-[11px] outline-none focus:border-[#b83b38]/50",
         error && name ? "border-destructive/60" : "border-border/70",

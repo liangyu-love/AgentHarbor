@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine, ArrowUpFromLine, Check, Copy, Feather, GripVertical,
@@ -82,6 +83,7 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
   prompt: string;
   onPromptChange: (prompt: string) => void;
 }) {
+  const { t } = useTranslation();
   const library = usePromptLibrary(kind);
   const { groups, book } = library;
   const materials = kind === "materials";
@@ -139,11 +141,11 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
   };
 
   const confirmDeleteGroup = (group: PromptGroup) => setConfirm({
-    title: `删除${book.group}「${group.name}」？`,
+    title: t("image.studio.lib.deleteGroupTitle", { group: book.group, name: group.name }),
     description: group.templates.length > 0
-      ? `其中 ${group.templates.length} ${book.unit}${book.item}会一并删除，且无法恢复。可以先导出${book.name}备份。`
-      : `这个${book.group}还没有${book.item}。`,
-    confirmLabel: `删除${book.group}`,
+      ? t("image.studio.lib.deleteGroupDesc", { count: group.templates.length, countLabel: book.countLabel, name: book.name })
+      : t("image.studio.lib.groupEmptyShort", { group: book.group, item: book.item }),
+    confirmLabel: t("image.studio.lib.deleteGroup", { group: book.group }),
     destructive: true,
     onConfirm: () => {
       setConfirm(null);
@@ -152,9 +154,9 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
   });
 
   const confirmDeleteTemplate = (template: PromptTemplate) => setConfirm({
-    title: `删除${book.item}「${template.title}」？`,
-    description: "删除后无法恢复。",
-    confirmLabel: `删除${book.item}`,
+    title: t("image.studio.lib.deleteItemTitle", { item: book.item, name: template.title }),
+    description: t("image.studio.lib.cannotUndo"),
+    confirmLabel: t("image.studio.lib.deleteItem", { item: book.item }),
     destructive: true,
     onConfirm: () => {
       setConfirm(null);
@@ -221,8 +223,8 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
           {index !== null && (
             <button
               type="button"
-              aria-label={`拖动排序「${template.title}」，或按 Alt + 方向键`}
-              title="拖动排序 · Alt + ↑↓"
+              aria-label={t("image.studio.lib.dragItem", { name: template.title })}
+              title={t("image.studio.lib.dragHint")}
               className={cn(
                 "-ml-1 mt-0.5 shrink-0 cursor-grab touch-none select-none rounded p-0.5 text-muted-foreground/45 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-[#b83b38]/35 active:cursor-grabbing",
                 !sortable && "pointer-events-none opacity-0",
@@ -236,14 +238,14 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
             <div className="flex items-start gap-1">
               <div className="min-w-0 flex-1">
                 <p className="flex min-w-0 items-center gap-1 font-serif text-xs font-semibold text-foreground/90">
-                  {template.pinned && <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-500" aria-label="已置顶" />}
+                  {template.pinned && <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-500" aria-label={t("image.studio.lib.pinned")} />}
                   <span className="truncate">{template.title}</span>
                   {index === null && (
                     <button
                       type="button"
                       onClick={() => { setQuery(""); selectGroup(group.id); }}
                       className="ml-1 shrink-0 rounded bg-muted px-1 py-px text-[9px] font-normal text-muted-foreground hover:text-foreground"
-                      title={`打开这个${book.group}`}
+                      title={t("image.studio.lib.openGroup", { group: book.group })}
                     >
                       {group.name}
                     </button>
@@ -255,37 +257,37 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
               </div>
               <div className="flex shrink-0 items-center gap-0.5">
                 <Button type="button" size="icon" variant="ghost" className={cn(iconButton, "hover:text-amber-500")}
-                  title={template.pinned ? "取消置顶" : "置顶"} aria-label={template.pinned ? "取消置顶" : "置顶"}
+                  title={template.pinned ? t("image.studio.lib.unpin") : t("image.studio.lib.pin")} aria-label={template.pinned ? t("image.studio.lib.unpin") : t("image.studio.lib.pin")}
                   onClick={() => void library.togglePin(template.id)}>
                   {template.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
                 </Button>
                 {materials ? (
                   <Button type="button" size="icon" variant="ghost" className={cn(iconButton, "hover:text-[#b83b38] dark:hover:text-[#fca5a5]")}
-                    title={filled ? "已在提示词中" : "追加到提示词末尾"} aria-label={filled ? "已在提示词中" : "追加到提示词"}
+                    title={filled ? t("image.studio.lib.inPrompt") : t("image.studio.lib.appendHint")} aria-label={filled ? t("image.studio.lib.inPrompt") : t("image.studio.lib.append")}
                     disabled={filled} onClick={() => fill(template)}>
                     {filled ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <ListPlus className="h-3.5 w-3.5" />}
                   </Button>
                 ) : (
                   <Button type="button" size="icon" variant="ghost" className={cn(iconButton, "hover:text-[#b83b38] dark:hover:text-[#fca5a5]")}
-                    title={filled ? "已填入" : "填入提示词"} aria-label={filled ? "已填入" : "填入提示词"}
+                    title={filled ? t("image.studio.common.filled") : t("image.studio.common.fillPrompt")} aria-label={filled ? t("image.studio.common.filled") : t("image.studio.common.fillPrompt")}
                     onClick={() => fill(template)}>
                     {filled ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Feather className="h-3.5 w-3.5" />}
                   </Button>
                 )}
                 <Button type="button" size="icon" variant="ghost" className={cn(iconButton, "hover:text-foreground")}
-                  title={`复制${book.content}`} aria-label={`复制${book.content}`} onClick={() => void copy(template)}>
+                  title={t("image.studio.lib.copyContent", { content: book.content })} aria-label={t("image.studio.lib.copyContent", { content: book.content })} onClick={() => void copy(template)}>
                   {copiedId === template.id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
                 </Button>
                 <Button type="button" size="icon" variant="ghost" className={cn(iconButton, revealed, "hover:text-foreground")}
-                  title="在卡片上编辑" aria-label="在卡片上编辑" onClick={() => setInlineId(template.id)}>
+                  title={t("image.studio.lib.editInline")} aria-label={t("image.studio.lib.editInline")} onClick={() => setInlineId(template.id)}>
                   <Pencil className="h-3.5 w-3.5" />
                 </Button>
                 <Button type="button" size="icon" variant="ghost" className={cn(iconButton, revealed, "hover:text-foreground")}
-                  title="在弹窗中编辑" aria-label="在弹窗中编辑" onClick={() => openDialog(group, template)}>
+                  title={t("image.studio.lib.editDialog")} aria-label={t("image.studio.lib.editDialog")} onClick={() => openDialog(group, template)}>
                   <Maximize2 className="h-3.5 w-3.5" />
                 </Button>
                 <Button type="button" size="icon" variant="ghost" className={cn(iconButton, revealed, "hover:text-destructive")}
-                  title={`删除${book.item}`} aria-label={`删除${book.item}`} onClick={() => confirmDeleteTemplate(template)}>
+                  title={t("image.studio.lib.deleteItem", { item: book.item })} aria-label={t("image.studio.lib.deleteItem", { item: book.item })} onClick={() => confirmDeleteTemplate(template)}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -298,7 +300,7 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
                 {template.prompt}
               </p>
               <span className="mt-0.5 inline-block font-serif text-[10px] text-muted-foreground/60 hover:text-foreground">
-                {expanded ? "收起" : "展开全文"}
+                {expanded ? t("image.studio.common.collapse") : t("image.studio.common.expandAll")}
               </span>
             </button>
           </div>
@@ -311,9 +313,9 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
     if (library.loadError) {
       return (
         <div role="alert" className="flex flex-col items-center gap-2 py-6 text-center">
-          <p className="font-serif text-xs text-destructive">{book.name}读取失败：{library.loadError}</p>
+          <p className="font-serif text-xs text-destructive">{t("image.studio.lib.readFailed", { name: book.name, error: library.loadError })}</p>
           <Button type="button" variant="outline" size="xs" className="gap-1 font-serif" onClick={library.reload}>
-            <RotateCw className="h-3 w-3" /> 重新读取
+            <RotateCw className="h-3 w-3" /> {t("image.studio.common.reload")}
           </Button>
         </div>
       );
@@ -321,7 +323,7 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
     if (!library.ready) {
       return (
         <p className="py-6 text-center font-serif text-xs text-muted-foreground">
-          {library.loading ? `正在展开${book.name}…` : `${book.name}保存在本机，仅在桌面端可用。`}
+          {library.loading ? t("image.studio.lib.loading", { name: book.name }) : t("image.studio.lib.desktopOnly", { name: book.name })}
         </p>
       );
     }
@@ -329,7 +331,7 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
       return (
         <div ref={listRef} className="flex max-h-96 min-h-[9rem] flex-col gap-2 overflow-y-auto overscroll-contain pr-1">
           {results.length === 0 ? (
-            <p className="py-6 text-center font-serif text-xs text-muted-foreground">{book.name}中没有匹配「{query.trim()}」的{book.item}</p>
+            <p className="py-6 text-center font-serif text-xs text-muted-foreground">{t("image.studio.lib.noMatch", { name: book.name, query: query.trim(), item: book.item })}</p>
           ) : results.map(({ group, template }) => card(group, template, null))}
         </div>
       );
@@ -341,15 +343,15 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
           <div className="flex flex-col items-center gap-2 py-6 text-center">
             <p className="max-w-xs font-serif text-xs leading-relaxed text-muted-foreground">
               {materials
-                ? "素材库是空的。先建一个分类（如服装、动作、视角），再把常用的描述片段收进来；也可以导入之前导出的素材。"
-                : "画谱还是空白的。先建一个分组，再把常用的生图提示词收进来；也可以导入之前导出的画谱。"}
+                ? t("image.studio.lib.emptyMaterials")
+                : t("image.studio.lib.emptyPrompts")}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-1">
               <Button type="button" variant="ghost" size="xs" className="gap-1 font-serif text-[11px]" onClick={() => void library.addPresets()}>
-                <PackagePlus className="h-3 w-3" /> 添加{book.presets}
+                <PackagePlus className="h-3 w-3" /> {t("image.studio.lib.addPresets", { presets: book.presets })}
               </Button>
               <Button type="button" variant="ghost" size="xs" className="gap-1 font-serif text-[11px]" onClick={() => void library.importLibrary()}>
-                <ArrowDownToLine className="h-3 w-3" /> 导入{book.name}
+                <ArrowDownToLine className="h-3 w-3" /> {t("image.studio.lib.importBook", { name: book.name })}
               </Button>
             </div>
           </div>
@@ -357,21 +359,21 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
           <>
             <div className="flex items-center justify-between gap-2">
               <p className="min-w-0 truncate font-serif text-[11px] text-muted-foreground">
-                {active.templates.length} {book.unit}{book.item}{active.templates.length > 1 && " · 拖动左侧把手排序"}
+                {t("image.studio.lib.count", { count: active.templates.length, countLabel: book.countLabel })}{active.templates.length > 1 && t("image.studio.lib.dragHandleHint")}
               </p>
               <div className="flex shrink-0 items-center gap-0.5">
                 <Button type="button" variant="ghost" size="xs"
                   className="h-6 gap-1 px-1.5 font-serif text-[11px] text-muted-foreground hover:text-[#b83b38] dark:hover:text-[#fca5a5]"
                   disabled={library.templateCount >= PROMPT_LIMITS.templates}
                   onClick={() => setEditor({ groupId: active.id, draft: { title: "", note: "", prompt: "" } })}>
-                  <Plus className="h-3.5 w-3.5" /> 新建{book.item}
+                  <Plus className="h-3.5 w-3.5" /> {t("image.studio.tpl.newTitle", { item: book.item })}
                 </Button>
                 <Button type="button" size="icon" variant="ghost" className={cn(iconButton, "h-6 w-6 hover:text-foreground")}
-                  title={`重命名${book.group}`} aria-label={`重命名${book.group}`} onClick={() => setNaming({ groupId: active.id })}>
+                  title={t("image.studio.lib.renameGroup", { group: book.group })} aria-label={t("image.studio.lib.renameGroup", { group: book.group })} onClick={() => setNaming({ groupId: active.id })}>
                   <Pencil className="h-3 w-3" />
                 </Button>
                 <Button type="button" size="icon" variant="ghost" className={cn(iconButton, "h-6 w-6 hover:text-destructive")}
-                  title={`删除${book.group}`} aria-label={`删除${book.group}`} onClick={() => confirmDeleteGroup(active)}>
+                  title={t("image.studio.lib.deleteGroup", { group: book.group })} aria-label={t("image.studio.lib.deleteGroup", { group: book.group })} onClick={() => confirmDeleteGroup(active)}>
                   <Trash2 className="h-3 w-3" />
                 </Button>
               </div>
@@ -383,8 +385,8 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
               {active.templates.length === 0 ? (
                 <p className="py-6 text-center font-serif text-xs leading-relaxed text-muted-foreground">
                   {materials
-                    ? "这个分类还没有素材。点「新建素材」添加一条描述片段。"
-                    : <>这个分组还没有模版。点「新建模版」，<br />或在提示词框旁点「存为模版」把写好的提示词收进来。</>}
+                    ? t("image.studio.lib.categoryEmpty")
+                    : <>{t("image.studio.lib.groupEmpty1")}<br />{t("image.studio.lib.groupEmpty2")}</>}
                 </p>
               ) : active.templates.map((template, index) => card(active, template, index))}
             </div>
@@ -397,7 +399,7 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
   // Called, not rendered as <GroupTabs />: a component defined here would remount
   // on every render and drop the focus of a group name being typed.
   const groupTabs = () => (
-    <div role="tablist" aria-label={materials ? "素材分类" : "提示词分组"} className={cn(
+    <div role="tablist" aria-label={materials ? t("image.studio.lib.materialCategories") : t("image.studio.lib.promptGroups")} className={cn(
       "flex flex-wrap gap-1 rounded-lg bg-background/45 p-1 ring-1 ring-border/45",
       groupSort.drag && "select-none",
     )}>
@@ -419,7 +421,7 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
             role="tab"
             aria-selected={selected}
             data-prompt-group={group.name}
-            title="单击切换 · 双击重命名 · 拖动或 Alt + ←→ 排序"
+            title={t("image.studio.lib.tabHint")}
             onClick={() => selectGroup(group.id)}
             onDoubleClick={() => setNaming({ groupId: group.id })}
             {...groupSort.handleProps(index, groups.length)}
@@ -449,7 +451,7 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
           disabled={groups.length >= PROMPT_LIMITS.groups}
           className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-dashed border-border/70 px-2 font-serif text-[11px] text-muted-foreground outline-none transition-colors hover:border-[#b83b38]/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-[#b83b38]/35 disabled:opacity-50"
         >
-          <Plus className="h-3 w-3" /> 新建{book.group}
+          <Plus className="h-3 w-3" /> {t("image.studio.lib.newGroup", { group: book.group })}
         </button>
       )}
     </div>
@@ -457,22 +459,22 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
 
   return (
     <div data-prompt-library className="space-y-2.5 rounded-xl bg-black/[0.025] p-2.5 ring-1 ring-border/50 dark:bg-white/[0.02] sm:space-y-3 sm:p-3">
-      <BookHeader kind={kind} onKindChange={onKindChange} count={library.templateCount} countLabel={`${book.unit}${book.item}`}
+      <BookHeader kind={kind} onKindChange={onKindChange} count={library.templateCount} countLabel={book.countLabel}
         collapsed={collapsed} onCollapsedChange={setCollapsed}
         actions={library.ready && (
           <>
             <Button type="button" variant="ghost" size="xs" className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-              title={`把 AgentHarbor 自带的${book.presets}加进来：同名${book.group}合并，已有的跳过，删掉的可以找回`}
+              title={t("image.studio.lib.presetsHint", { presets: book.presets, group: book.group })}
               onClick={() => void library.addPresets()}>
-              <PackagePlus className="h-3.5 w-3.5" /> 预置
+              <PackagePlus className="h-3.5 w-3.5" /> {t("image.studio.lib.presets")}
             </Button>
             <Button type="button" variant="ghost" size="xs" className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-              title={`从 JSON 文件导入${book.group}和${book.item}（同名${book.group}合并，重复${book.item}跳过）`} onClick={() => void library.importLibrary()}>
-              <ArrowDownToLine className="h-3.5 w-3.5" /> 导入
+              title={t("image.studio.lib.importHint", { group: book.group, item: book.item })} onClick={() => void library.importLibrary()}>
+              <ArrowDownToLine className="h-3.5 w-3.5" /> {t("image.studio.lib.import")}
             </Button>
             <Button type="button" variant="ghost" size="xs" className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-              title={materials ? "把全部素材导出为 JSON 文件" : "把整本画谱导出为 JSON 文件"} disabled={groups.length === 0} onClick={() => void library.exportLibrary()}>
-              <ArrowUpFromLine className="h-3.5 w-3.5" /> 导出
+              title={materials ? t("image.studio.lib.exportMaterialsHint") : t("image.studio.lib.exportPromptsHint")} disabled={groups.length === 0} onClick={() => void library.exportLibrary()}>
+              <ArrowUpFromLine className="h-3.5 w-3.5" /> {t("image.studio.lib.export")}
             </Button>
           </>
         )} />
@@ -485,12 +487,12 @@ function PromptBook({ kind, onKindChange, collapsed, onCollapsedChange: setColla
               <input
                 value={query}
                 onChange={event => setQuery(event.target.value)}
-                placeholder={`检索${book.name}：标题 / ${book.note} / ${book.content} / ${book.group}`}
+                placeholder={t("image.studio.lib.searchPlaceholder", { name: book.name, note: book.note, content: book.content, group: book.group })}
                 className="h-8 w-full min-w-0 rounded-md border border-border/60 bg-background/80 pl-7 pr-7 text-xs outline-none transition-colors focus:border-[#b83b38]/40"
-                aria-label={`检索${book.name}`}
+                aria-label={t("image.studio.lib.search", { name: book.name })}
               />
               {query && (
-                <button type="button" onClick={() => setQuery("")} aria-label="清除检索"
+                <button type="button" onClick={() => setQuery("")} aria-label={t("image.studio.common.clearSearch")}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-foreground">
                   <X className="h-3 w-3" />
                 </button>
@@ -515,6 +517,7 @@ function InlineTemplateEditor({ template, book, onCancel, onSave, onExpand }: {
   onSave: (draft: TemplateDraft) => Promise<void>;
   onExpand: (draft: TemplateDraft) => void;
 }) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState<TemplateDraft>(() => draftOf(template));
   const [saving, setSaving] = useState(false);
   const length = charCount(draft.prompt);
@@ -532,9 +535,9 @@ function InlineTemplateEditor({ template, book, onCancel, onSave, onExpand }: {
       onKeyDown={editorKeys(() => void save(), onCancel)}
       className="shrink-0 space-y-1.5 rounded-lg border border-[#b83b38]/40 bg-background/90 p-2 shadow-sm sm:p-2.5"
     >
-      <Input value={draft.title} maxLength={PROMPT_LIMITS.title} aria-label="标题" placeholder={`标题（留空则取${book.content}开头）`}
+      <Input value={draft.title} maxLength={PROMPT_LIMITS.title} aria-label={t("image.studio.tpl.title")} placeholder={t("image.studio.lib.titlePlaceholder", { content: book.content })}
         onChange={event => setDraft({ ...draft, title: event.target.value })} className={cn(field, "font-semibold")} />
-      <Input value={draft.note} maxLength={PROMPT_LIMITS.note} aria-label={book.note} placeholder={`${book.note}（可选）`}
+      <Input value={draft.note} maxLength={PROMPT_LIMITS.note} aria-label={book.note} placeholder={t("image.studio.lib.notePlaceholder", { note: book.note })}
         onChange={event => setDraft({ ...draft, note: event.target.value })} className={field} />
       <Textarea
         autoFocus
@@ -546,16 +549,16 @@ function InlineTemplateEditor({ template, book, onCancel, onSave, onExpand }: {
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={cn("font-mono text-[10px] tabular-nums text-muted-foreground", length > PROMPT_LIMITS.prompt && "text-destructive")}>
-          {length}/{PROMPT_LIMITS.prompt} · Ctrl + Enter 保存 · Esc 取消
+          {length}/{PROMPT_LIMITS.prompt} · {t("image.studio.tpl.keys")}
         </span>
         <div className="flex items-center gap-1">
           <Button type="button" size="icon" variant="ghost" className={cn(iconButton, "hover:text-foreground")}
-            title="在弹窗中继续编辑" aria-label="在弹窗中继续编辑" onClick={() => onExpand(draft)}>
+            title={t("image.studio.lib.continueInDialog")} aria-label={t("image.studio.lib.continueInDialog")} onClick={() => onExpand(draft)}>
             <Maximize2 className="h-3.5 w-3.5" />
           </Button>
-          <Button type="button" variant="outline" size="xs" className="h-7 font-serif" onClick={onCancel} disabled={saving}>取消</Button>
+          <Button type="button" variant="outline" size="xs" className="h-7 font-serif" onClick={onCancel} disabled={saving}>{t("common.cancel")}</Button>
           <Button type="button" size="xs" className="ink-generate-button h-7 font-serif text-white" onClick={() => void save()} disabled={invalid || saving}>
-            {saving ? "保存中…" : "保存"}
+            {saving ? t("image.studio.common.saving") : t("common.save")}
           </Button>
         </div>
       </div>

@@ -231,8 +231,8 @@ export function GalleryAlbum({ items, gallery, onUsePrompt, onUseAsReference }: 
           </div>
           <div className="gallery-album-actions" data-album-control>
             {prompt && <button type="button" className={control} onClick={() => onUsePrompt(prompt)}
-              title="填入提示词" aria-label="填入提示词"><Feather className="h-3.5 w-3.5" /></button>}
-            <button type="button" className={control} onClick={() => onUseAsReference(current)} title="用作底本" aria-label="用作底本">
+              title={t("image.studio.common.fillPrompt")} aria-label={t("image.studio.common.fillPrompt")}><Feather className="h-3.5 w-3.5" /></button>}
+            <button type="button" className={control} onClick={() => onUseAsReference(current)} title={t("image.studio.common.useAsReference")} aria-label={t("image.studio.common.useAsReference")}>
               <ImageUp className="h-3.5 w-3.5" />
             </button>
             <button type="button" className={control} onClick={open} title={t("image.album.open")} aria-label={t("image.album.open")}>

@@ -1,3 +1,4 @@
+import i18n from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -34,10 +35,10 @@ function byDay(items: GalleryItem[]) {
     const day = dayStart(item.modifiedAt);
     const days = Math.round((today - day) / 86_400_000);
     const date = new Date(day);
-    const label = days === 0 ? "今天" : days === 1 ? "昨天"
+    const label = days === 0 ? i18n.t("image.studio.gallery.today") : days === 1 ? i18n.t("image.studio.gallery.yesterday")
       : date.getFullYear() === new Date().getFullYear()
-        ? `${date.getMonth() + 1}月${date.getDate()}日`
-        : `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+        ? i18n.t("image.studio.gallery.monthDay", { month: date.getMonth() + 1, day: date.getDate() })
+        : i18n.t("image.studio.gallery.yearMonthDay", { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() });
     const last = groups[groups.length - 1];
     if (last?.label === label) last.items.push(item);
     else groups.push({ label, items: [item] });
@@ -169,7 +170,7 @@ export function GalleryPanel({ gallery, onUsePrompt, onUseAsReference }: {
             variant="ghost"
             className="h-8 w-8"
             onClick={gallery.closeGallery}
-            aria-label="收起画册"
+            aria-label={t("image.studio.gallery.collapse")}
           >
             <X className="h-4 w-4" />
           </Button>
@@ -201,12 +202,12 @@ export function GalleryPanel({ gallery, onUsePrompt, onUseAsReference }: {
               <input
                 value={query}
                 onChange={event => setQuery(event.target.value)}
-                placeholder="按提示词、模型或文件名检索画册"
-                aria-label="检索画册"
+                placeholder={t("image.studio.gallery.searchPlaceholder")}
+                aria-label={t("image.studio.gallery.search")}
                 className="h-9 w-full min-w-0 rounded-lg border border-border/60 bg-background/80 pl-8 pr-8 text-xs outline-none transition-colors focus:border-[#b83b38]/40"
               />
               {query && (
-                <button type="button" onClick={() => setQuery("")} aria-label="清除检索"
+                <button type="button" onClick={() => setQuery("")} aria-label={t("image.studio.common.clearSearch")}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-foreground">
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -235,7 +236,7 @@ export function GalleryPanel({ gallery, onUsePrompt, onUseAsReference }: {
             </p>
           ) : shown.length === 0 ? (
             <p className="py-10 text-center font-serif text-sm text-muted-foreground">
-              没有提示词、模型或文件名包含「{query.trim()}」的图片
+              {t("image.studio.gallery.noMatch", { query: query.trim() })}
             </p>
           ) : view === "album" ? (
             <GalleryAlbum items={shown} gallery={gallery} onUsePrompt={onUsePrompt} onUseAsReference={onUseAsReference} />
@@ -245,7 +246,7 @@ export function GalleryPanel({ gallery, onUsePrompt, onUseAsReference }: {
                 <section key={day.label} aria-label={day.label}>
                   <h3 className="mb-2 flex items-baseline gap-2 font-serif text-xs font-semibold text-foreground/80">
                     {day.label}
-                    <span className="font-sans text-[11px] font-normal text-muted-foreground">{day.items.length} 张</span>
+                    <span className="font-sans text-[11px] font-normal text-muted-foreground">{t("image.studio.gallery.dayCount", { count: day.items.length })}</span>
                   </h3>
                   <div className="gallery-masonry">
                     {intoColumns(day.items, columns).map((column, index) => (
@@ -308,12 +309,12 @@ function GalleryCard({ item, gallery, onOpen, onUsePrompt, onUseAsReference }: {
       <div className="absolute right-1.5 top-1.5 flex gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
         {prompt && (
           <Button type="button" size="icon" variant="secondary" className={cn(overlayButton, "hover:bg-[#b83b38]")}
-            title="填入提示词" aria-label="填入提示词" onClick={() => onUsePrompt(prompt)}>
+            title={t("image.studio.common.fillPrompt")} aria-label={t("image.studio.common.fillPrompt")} onClick={() => onUsePrompt(prompt)}>
             <Feather className="h-3.5 w-3.5" />
           </Button>
         )}
         <Button type="button" size="icon" variant="secondary" className={cn(overlayButton, "hover:bg-[#b83b38]")}
-          title="用作底本" aria-label="用作底本" onClick={onUseAsReference}>
+          title={t("image.studio.common.useAsReference")} aria-label={t("image.studio.common.useAsReference")} onClick={onUseAsReference}>
           <ImageUp className="h-3.5 w-3.5" />
         </Button>
         <Button type="button" size="icon" variant="secondary" className={overlayButton}
@@ -374,7 +375,7 @@ export function GalleryOverlays({ gallery, pageActive, onUsePrompt, onUseAsRefer
       {preview && entry && pageActive && createPortal(
         <ImageViewer
           src={preview.src}
-          alt="成图放大预览"
+          alt={t("image.studio.gallery.previewAlt")}
           onClose={() => gallery.showPreview(null)}
           meta={entry.meta}
           takenAt={entry.modifiedAt}

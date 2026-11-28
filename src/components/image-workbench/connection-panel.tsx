@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, PlugZap } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,7 @@ export function ConnectionPanel({ connection, open, onOpenChange }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const bodyId = useId();
   const body = useRef<HTMLDivElement>(null);
   // Folded fields keep their state but leave the tab order and the accessibility tree.
@@ -33,7 +35,7 @@ export function ConnectionPanel({ connection, open, onOpenChange }: {
   const ready = connection.hasCredentials && connection.model.trim().length > 0;
   const source = connection.providerId
     ? connection.providerName
-    : connection.baseUrl.trim() ? hostOf(connection.baseUrl) : "未选择供应商";
+    : connection.baseUrl.trim() ? hostOf(connection.baseUrl) : t("image.studio.connection.noProvider");
   return (
     <section data-image-connection data-open={open || undefined}
       className="rounded-xl bg-black/[0.025] ring-1 ring-border/50 dark:bg-white/[0.02]">
@@ -41,12 +43,12 @@ export function ConnectionPanel({ connection, open, onOpenChange }: {
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
-        aria-label={open ? "收起连接设置" : "展开连接设置"}
+        aria-label={open ? t("image.studio.connection.collapse") : t("image.studio.connection.expand")}
         onClick={() => onOpenChange(!open)}
         className="flex w-full min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-left outline-none transition-colors hover:bg-black/[0.02] focus-visible:ring-2 focus-visible:ring-[#b83b38]/35 dark:hover:bg-white/[0.03]"
       >
         <PlugZap className="h-3.5 w-3.5 shrink-0 text-[#b83b38] dark:text-[#d94f4b]" />
-        <span className="shrink-0 font-serif text-xs font-semibold text-foreground/90">连接</span>
+        <span className="shrink-0 font-serif text-xs font-semibold text-foreground/90">{t("image.studio.connection.title")}</span>
         <span className="min-w-0 flex-1 truncate font-serif text-xs text-muted-foreground">
           {source}{connection.model.trim() && ` · ${connection.model.trim()}`}
         </span>
@@ -57,7 +59,7 @@ export function ConnectionPanel({ connection, open, onOpenChange }: {
             : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
         )}>
           <span className={cn("h-1.5 w-1.5 rounded-full", ready ? "bg-emerald-500" : "bg-amber-500")} />
-          {ready ? "已就绪" : "待配置"}
+          {ready ? t("image.studio.connection.ready") : t("image.studio.connection.notReady")}
         </span>
         <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
       </button>
@@ -71,19 +73,19 @@ export function ConnectionPanel({ connection, open, onOpenChange }: {
         <div className="min-h-0 overflow-hidden">
           <div className="grid gap-4 border-t border-border/40 px-3 pb-3 pt-3 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
-              <Label className="font-serif text-xs font-semibold text-foreground/90">图像供应商</Label>
+              <Label className="font-serif text-xs font-semibold text-foreground/90">{t("image.studio.connection.provider")}</Label>
               <Select
                 value={connection.providerId || "__manual__"}
                 onValueChange={value => connection.chooseProvider(value === "__manual__" ? "" : value)}
               >
-                <SelectTrigger className="ink-select-trigger" aria-label="图像供应商">
+                <SelectTrigger className="ink-select-trigger" aria-label={t("image.studio.connection.provider")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="ink-select-content" position="popper">
                   <SelectItem value="__manual__" className="ink-select-item">
                     {connection.imageProviders.length === 0
-                      ? "暂无可用图像中转 · 手动填写连接凭据"
-                      : "独立配置 / 手动填写连接凭据"}
+                      ? t("image.studio.connection.noRelaysManual")
+                      : t("image.studio.connection.manual")}
                   </SelectItem>
                   {connection.imageProviders.map(provider => (
                     <SelectItem key={provider.id} value={provider.id} className="ink-select-item">
@@ -94,7 +96,7 @@ export function ConnectionPanel({ connection, open, onOpenChange }: {
               </Select>
               {connection.imageProviders.length === 0 && (
                 <p className="font-serif text-[11px] text-muted-foreground">
-                  可在「中转站」添加带图像模型的供应商，或在下方手动填写站点与密钥。
+                  {t("image.studio.connection.hint")}
                 </p>
               )}
             </div>
@@ -102,7 +104,7 @@ export function ConnectionPanel({ connection, open, onOpenChange }: {
             {!connection.providerId && (
               <>
                 <div className="space-y-1.5">
-                  <Label className="font-serif text-xs font-semibold text-foreground/90">站点地址</Label>
+                  <Label className="font-serif text-xs font-semibold text-foreground/90">{t("image.studio.connection.baseUrl")}</Label>
                   <Input
                     value={connection.baseUrl}
                     onChange={event => connection.setBaseUrl(event.target.value)}
@@ -123,13 +125,13 @@ export function ConnectionPanel({ connection, open, onOpenChange }: {
                     onChange={connection.setApiKey}
                     onBlur={connection.saveKey}
                     hasStoredSecret={connection.keyStored}
-                    placeholder={connection.keyStored ? "已保存密钥；留空则继续使用" : "sk-…"}
+                    placeholder={connection.keyStored ? t("image.studio.connection.keyStored") : "sk-…"}
                     className="bg-background/90 font-mono"
                   />
                   {connection.keyStored && (
                     <button type="button" onClick={connection.forgetKey}
                       className="text-[11px] text-muted-foreground hover:text-destructive hover:underline">
-                      忘记此站点的密钥
+                      {t("image.studio.connection.forgetKey")}
                     </button>
                   )}
                 </div>
@@ -137,7 +139,7 @@ export function ConnectionPanel({ connection, open, onOpenChange }: {
             )}
 
             <div className="space-y-1.5 sm:col-span-2">
-              <Label className="font-serif text-xs font-semibold text-foreground/90">模型</Label>
+              <Label className="font-serif text-xs font-semibold text-foreground/90">{t("image.studio.connection.model")}</Label>
               <InkModelCombobox value={connection.model} options={connection.modelOptions} onChange={connection.setModel} />
             </div>
           </div>
