@@ -238,7 +238,7 @@ export function AppSidebar({
             <span className="truncate font-display text-[15px] font-bold tracking-tight text-sidebar-foreground">
               AgentHarbor
             </span>
-            <span className="poster-kicker truncate text-[8.5px] text-sidebar-foreground/55">
+            <span className="poster-kicker truncate text-[8.5px] !tracking-[0.14em] text-sidebar-foreground/55">
               Codex Assistant
             </span>
           </button>

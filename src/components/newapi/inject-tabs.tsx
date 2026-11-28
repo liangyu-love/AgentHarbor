@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface InjectTab<T extends string> {
   id: T;
@@ -9,10 +9,11 @@ export interface InjectTab<T extends string> {
   summary?: ReactNode;
 }
 
-type IndicatorFrame = { x: number; width: number; instant: boolean };
+type IndicatorFrame = { x: number; y: number; width: number; height: number; instant: boolean };
 
 /** The injection page's groups as one segmented bar. A highlight glides to
- *  the chosen tab (resizes follow at once), and each tab carries its summary.
+ *  the chosen tab in 2D (resizes follow at once, including narrow 2×2 layouts),
+ *  and each tab carries its summary.
  *  Panels are the caller's: `group-panel-{id}`, labelled by `group-tab-{id}`. */
 export function InjectTabs<T extends string>({ tabs, active, onChange, label }: {
   tabs: InjectTab<T>[];
@@ -24,7 +25,7 @@ export function InjectTabs<T extends string>({ tabs, active, onChange, label }: 
   const [frame, setFrame] = useState<IndicatorFrame | null>(null);
   const measure = (instant: boolean) => {
     const tab = listRef.current?.querySelector<HTMLElement>(`[data-inject-tab="${active}"]`);
-    setFrame(tab ? { x: tab.offsetLeft, width: tab.offsetWidth, instant } : null);
+    setFrame(tab ? { x: tab.offsetLeft, y: tab.offsetTop, width: tab.offsetWidth, height: tab.offsetHeight, instant } : null);
   };
   const measureRef = useRef(measure);
   measureRef.current = measure;
@@ -32,7 +33,7 @@ export function InjectTabs<T extends string>({ tabs, active, onChange, label }: 
   useLayoutEffect(() => {
     measure(!placed.current);
     placed.current = true;
-  }, [active]);
+  }, [active, tabs.length]);
   useEffect(() => {
     const list = listRef.current;
     if (!list || typeof ResizeObserver === "undefined") return;
@@ -54,9 +55,27 @@ export function InjectTabs<T extends string>({ tabs, active, onChange, label }: 
 
   return (
     <div>
-      <div ref={listRef} role="tablist" aria-label={label} className="group-tabs">
-        <span aria-hidden className="group-tabs-indicator" data-instant={frame?.instant ? "" : undefined}
-          style={frame ? { width: frame.width, transform: `translateX(${frame.x}px)` } : { opacity: 0 }} />
+      <div
+        ref={listRef}
+        role="tablist"
+        aria-label={label}
+        className="group-tabs"
+        style={{ "--group-tab-count": tabs.length } as CSSProperties}
+      >
+        <span
+          aria-hidden
+          className="group-tabs-indicator"
+          data-instant={frame?.instant ? "" : undefined}
+          style={
+            frame
+              ? {
+                  width: frame.width,
+                  height: frame.height,
+                  transform: `translate3d(${frame.x}px, ${frame.y}px, 0)`,
+                }
+              : { opacity: 0 }
+          }
+        />
         {tabs.map((tab, index) => {
           const selected = tab.id === active;
           return (

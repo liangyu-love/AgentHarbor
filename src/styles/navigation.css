@@ -1,0 +1,179 @@
+.app-search-trigger:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* The sidebar capsule: a pill centred on the left edge, as tall as its
+   content. Over a wallpaper it turns to frosted glass so the image reads
+   through it. Width changes spring a little past their mark and settle. */
+.sidebar-capsule-frame {
+  align-items: center;
+  padding: max(18px, var(--app-drag-height, 0px)) 12px 18px;
+  transition: width 480ms cubic-bezier(0.34, 1.22, 0.64, 1);
+}
+.sidebar-capsule-gap { transition: width 480ms cubic-bezier(0.22, 1, 0.36, 1); }
+.sidebar-capsule {
+  max-height: 100%;
+  overflow: hidden;
+  border-radius: 28px;
+  background: hsl(var(--card));
+  background-image: linear-gradient(180deg, hsl(var(--primary) / 0.04) 0%, transparent 28%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 0 0 1px hsl(var(--sidebar-border) / 0.9),
+    0 4px 12px -4px rgba(15, 23, 42, 0.08),
+    0 24px 48px -24px rgba(15, 23, 42, 0.24);
+  animation: sidebar-capsule-in 640ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.dark .sidebar-capsule {
+  background-image: linear-gradient(180deg, hsl(var(--primary) / 0.09) 0%, transparent 32%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 26px 54px -22px rgba(0, 0, 0, 0.78);
+}
+html[data-has-custom-bg="true"] .sidebar-capsule {
+  background: hsl(var(--card) / 0.34);
+  background-image: none;
+  box-shadow: inset 0 0 0 1px hsl(0 0% 100% / 0.38), 0 22px 44px -24px rgb(0 0 0 / 0.4);
+  backdrop-filter: blur(14px) saturate(1.6);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+}
+html.dark[data-has-custom-bg="true"] .sidebar-capsule {
+  background: hsl(var(--card) / 0.4);
+  background-image: none;
+  box-shadow: inset 0 0 0 1px hsl(0 0% 100% / 0.09), 0 22px 44px -24px rgb(0 0 0 / 0.6);
+}
+/* Clearer glass needs firmer ink: labels and icons keep their contrast over any wallpaper. */
+html[data-has-custom-bg="true"] .sidebar-capsule .app-nav-button { color: hsl(var(--foreground)); text-shadow: 0 1px 2px hsl(var(--card) / 0.55); }
+html[data-has-custom-bg="true"] .sidebar-capsule .app-nav-button > svg:not(.text-primary) { color: hsl(var(--foreground) / 0.82); }
+.sidebar-capsule [data-sidebar="content"] { scrollbar-width: none; }
+/* The wallpaper, not the sidebar tint, fills the canvas around the capsule. */
+html[data-has-custom-bg="true"] .group\/sidebar-wrapper { background-color: transparent; }
+/* Groups are parted by a hairline instead of a heading. */
+.app-nav-group + .app-nav-group::before {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: 0 10px 6px;
+  background: hsl(var(--sidebar-border));
+}
+
+/* One highlight glides between items instead of each item lighting up. */
+.app-nav-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, hsl(var(--primary) / 0.16), hsl(var(--primary) / 0.08));
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--primary) / 0.24),
+    0 8px 18px -12px hsl(var(--primary) / 0.65);
+  pointer-events: none;
+  transition: transform 460ms cubic-bezier(0.34, 1.32, 0.64, 1), width 460ms cubic-bezier(0.34, 1.32, 0.64, 1), height 460ms cubic-bezier(0.34, 1.32, 0.64, 1), opacity 180ms ease;
+  animation: app-nav-fade-in 420ms 320ms ease both;
+}
+.app-nav-indicator::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 999px;
+  background: hsl(var(--primary));
+  box-shadow: 0 0 10px hsl(var(--primary) / 0.7);
+}
+.group-data-\[collapsible\=icon\]\/sidebar .app-nav-indicator::before,
+[data-collapsible="icon"] .app-nav-indicator::before {
+  opacity: 0;
+}
+.app-nav-indicator[data-instant] { transition: opacity 180ms ease; }
+.dark .app-nav-indicator {
+  background: linear-gradient(135deg, hsl(var(--primary) / 0.26), hsl(var(--primary) / 0.12));
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--primary) / 0.34),
+    0 10px 22px -12px hsl(var(--primary) / 0.75);
+}
+
+.app-nav-button > svg { transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), color 150ms ease; }
+.app-nav-button:hover > svg { transform: translateY(-1px) scale(1.12); }
+.app-nav-button:active > svg { transform: scale(0.9); transition-duration: 90ms; }
+/* Labels return with the open capsule: they fade up from nothing as they reappear. */
+.app-nav-label { transition: opacity 240ms ease 80ms; }
+@starting-style { .app-nav-label { opacity: 0; } }
+
+/* Arrival: the capsule slides in, then its items follow one by one. */
+.app-nav-item { animation: app-nav-item-in 460ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(140ms + var(--nav-index, 0) * 28ms); }
+@keyframes sidebar-capsule-in {
+  from { opacity: 0; transform: translateX(-22px) scale(0.97); }
+}
+@keyframes app-nav-item-in {
+  from { opacity: 0; transform: translateX(-8px); }
+}
+@keyframes app-nav-fade-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-capsule, .app-nav-item, .app-nav-indicator { animation: none; }
+  .sidebar-capsule-frame, .sidebar-capsule-gap, .app-nav-indicator, .app-nav-label, .app-nav-button > svg { transition: none; }
+  .app-nav-button:hover > svg, .app-nav-button:active > svg { transform: none; }
+}
+
+/* Brief, one-time arrival for live summary tiles. Content is visible without motion. */
+.app-metric-grid > * {
+  animation: app-metric-arrive 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.app-metric-grid > :nth-child(2) { animation-delay: 45ms; }
+.app-metric-grid > :nth-child(3) { animation-delay: 90ms; }
+.app-metric-grid > :nth-child(4) { animation-delay: 135ms; }
+
+@keyframes app-metric-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-metric-grid > * { animation: none; }
+}
+
+/* Shared containers: an entity card with a hairline, and an unframed inner well. */
+.harbor-card { border-radius: 24px; background: hsl(var(--card) / var(--card-alpha)); padding: 1.1rem; box-shadow: 0 0 0 1px hsl(var(--border) / 0.85); transition: box-shadow 200ms ease; }
+.dark .harbor-card { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 0 0 1px hsl(var(--border) / 0.85); }
+@media (min-width: 640px) { .harbor-card { padding: 1.35rem; } }
+.harbor-card:hover { box-shadow: 0 0 0 1px hsl(var(--border)), 0 10px 26px -22px hsl(var(--foreground) / 0.35); }
+.dark .harbor-card:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px hsl(var(--border)), 0 12px 28px -20px rgba(0, 0, 0, 0.65); }
+.harbor-card-live { box-shadow: 0 0 0 1px hsl(var(--primary) / 0.5); }
+.dark .harbor-card-live { box-shadow: inset 0 1px 0 hsl(var(--primary) / 0.18), 0 0 0 1px hsl(var(--primary) / 0.5); }
+.harbor-card-live:hover { box-shadow: 0 0 0 1px hsl(var(--primary) / 0.65), 0 10px 26px -22px hsl(var(--primary) / 0.5); }
+.harbor-well { border-radius: 18px; background: hsl(var(--muted) / 0.5); }
+.dark .harbor-well { background: hsl(var(--muted) / 0.38); }
+
+/* Agent channels: a tile per agent that filters the page and tallies it. */
+.agent-channels { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.6rem, 1fr)); gap: 0.45rem; }
+@media (max-width: 639px) {
+  .agent-channels { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 8.5rem; overflow-x: auto; margin: -0.25rem; padding: 0.25rem; scrollbar-width: none; }
+  .agent-channels::-webkit-scrollbar { display: none; }
+}
+.agent-channel { display: flex; min-width: 0; align-items: center; gap: 0.65rem; padding: 0.6rem 0.7rem; border-radius: 16px; text-align: left; background: hsl(var(--muted) / 0.45); transition: background-color 180ms ease, box-shadow 220ms ease; }
+.agent-channel:hover { background: hsl(var(--muted) / 0.8); }
+.agent-channel:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(var(--ring)); }
+.agent-channel[aria-pressed="true"] { background: hsl(var(--card) / var(--card-alpha)); box-shadow: 0 0 0 1px hsl(var(--primary) / 0.55), 0 10px 24px -18px hsl(var(--primary) / 0.55); }
+.agent-channel-muted { opacity: 0.55; }
+.agent-channel-muted[aria-pressed="true"] { opacity: 1; }
+.agent-channel-glyph { display: grid; width: 2.1rem; height: 2.1rem; flex: none; place-items: center; border-radius: 0.75rem; background: hsl(var(--card) / var(--card-alpha)); box-shadow: inset 0 0 0 1px hsl(var(--border) / 0.85); transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+.agent-channel:hover .agent-channel-glyph, .agent-channel[aria-pressed="true"] .agent-channel-glyph { transform: rotate(-6deg) scale(1.05); }
+.agent-channel[aria-pressed="true"] .agent-channel-glyph { color: hsl(var(--primary)); }
+@media (prefers-reduced-motion: reduce) {
+  .agent-channel, .agent-channel-glyph { transition: none; }
+  .agent-channel:hover .agent-channel-glyph, .agent-channel[aria-pressed="true"] .agent-channel-glyph { transform: none; }
+}
+/* A filter chip that hides one kind of entry when switched off. */
+.kind-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.22rem 0.65rem; border-radius: 999px; font-size: 11.5px; color: hsl(var(--muted-foreground)); box-shadow: inset 0 0 0 1px hsl(var(--border)); transition: background-color 160ms ease, color 160ms ease; }
+.kind-chip:hover { color: hsl(var(--foreground)); }
+.kind-chip[aria-pressed="true"] { color: hsl(var(--foreground)); background: hsl(var(--muted) / 0.8); }
+.kind-chip[aria-pressed="false"] { text-decoration: line-through; opacity: 0.7; }
+.kind-chip:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(var(--ring)); }
+

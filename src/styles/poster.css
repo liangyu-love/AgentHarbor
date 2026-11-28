@@ -1,0 +1,178 @@
+/* ---------------------------------------------------------------------------
+   Poster language: display type, outlined watermark words, shimmering titles,
+   pointer spotlights. Every animation stops under prefers-reduced-motion.
+   --------------------------------------------------------------------------- */
+/* Relief watermark: white letters raised off the surface. A highlight on the
+   lit edge, a stepped extrusion and a soft cast shadow give it depth; an
+   outlined echo sits behind as a second plane. The light slowly swings, a
+   sheen crosses the letters and the echo drifts at its own pace. */
+.poster-watermark {
+  --relief-hi: hsl(0 0% 100% / 0.95);
+  --relief-step: hsl(var(--foreground) / 0.045);
+  --relief-cast: hsl(var(--foreground) / 0.075);
+  --relief-echo: hsl(var(--foreground) / 0.09);
+  --relief-sheen: hsl(var(--primary) / 0.22);
+  position: absolute;
+  z-index: 0;
+  color: hsl(var(--card) / var(--card-alpha));
+  font-family: "Bricolage Grotesque", Bahnschrift, "Segoe UI Variable Display", system-ui, sans-serif;
+  font-stretch: 100%;
+  font-weight: 800;
+  line-height: 0.82;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  text-shadow:
+    -1px -1px 0 var(--relief-hi),
+    1px 1px 0 var(--relief-step),
+    2px 2px 0 var(--relief-step),
+    3px 3px 0 var(--relief-step),
+    4px 4px 0 var(--relief-step),
+    8px 10px 22px var(--relief-cast);
+  animation: poster-light 16s ease-in-out infinite alternate, poster-float 11s ease-in-out infinite alternate;
+}
+.dark .poster-watermark {
+  --relief-hi: hsl(0 0% 100% / 0.16);
+  --relief-step: hsl(0 0% 0% / 0.38);
+  --relief-cast: hsl(0 0% 0% / 0.45);
+  --relief-echo: hsl(0 0% 100% / 0.08);
+  --relief-sheen: hsl(0 0% 100% / 0.28);
+  color: hsl(0 0% 100% / 0.055);
+}
+/* Second plane: an outlined echo, offset down-right, drifting separately. */
+.poster-watermark::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--relief-echo);
+  text-shadow: none;
+  content: attr(data-text);
+  transform: translate(0.07em, 0.09em);
+  animation: poster-echo 13s ease-in-out infinite alternate;
+}
+/* A narrow band of light passing over the letters. */
+.poster-watermark::after {
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  background-image: linear-gradient(105deg, transparent 38%, var(--relief-sheen) 50%, transparent 62%);
+  background-position: 120% 0;
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  text-shadow: none;
+  content: attr(data-text);
+  animation: poster-sheen 9s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+@keyframes poster-light {
+  from {
+    text-shadow:
+      -1px -1px 0 var(--relief-hi),
+      1px 1px 0 var(--relief-step),
+      2px 2px 0 var(--relief-step),
+      3px 3px 0 var(--relief-step),
+      4px 4px 0 var(--relief-step),
+      8px 10px 22px var(--relief-cast);
+  }
+  to {
+    text-shadow:
+      1px -1px 0 var(--relief-hi),
+      -1px 1px 0 var(--relief-step),
+      -2px 2px 0 var(--relief-step),
+      -3px 3px 0 var(--relief-step),
+      -4px 4px 0 var(--relief-step),
+      -8px 10px 22px var(--relief-cast);
+  }
+}
+@keyframes poster-float {
+  from { transform: translateY(0); }
+  to { transform: translateY(-0.04em); }
+}
+@keyframes poster-echo {
+  from { transform: translate(0.05em, 0.08em); }
+  to { transform: translate(0.11em, 0.11em); }
+}
+@keyframes poster-sheen {
+  0%, 45% { background-position: 120% 0; }
+  100% { background-position: -20% 0; }
+}
+.poster-title {
+  width: fit-content;
+  max-width: 100%;
+  background-image: linear-gradient(110deg, hsl(var(--foreground)) 0%, hsl(var(--foreground)) 38%, hsl(var(--primary)) 48%, hsl(var(--primary) / 0.7) 54%, hsl(var(--foreground)) 64%, hsl(var(--foreground)) 100%);
+  background-size: 260% 100%;
+  background-position: 0% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-family: "Bricolage Grotesque", Bahnschrift, "Segoe UI Variable Display", system-ui, sans-serif;
+  font-weight: 760;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  /* One-shot editorial sheen on arrival instead of continuous idle repaint. */
+  animation: poster-shimmer 1.9s 120ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+.poster-kicker {
+  font-family: "Bricolage Grotesque", Bahnschrift, "Segoe UI Variable Display", system-ui, sans-serif;
+  font-stretch: 82%;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.poster-number { font-family: "Bricolage Grotesque", Bahnschrift, "Segoe UI Variable Display", system-ui, sans-serif; font-stretch: 88%; font-variant-numeric: tabular-nums; }
+.dash-value, .thread-stat-value, .overview-capability-value strong { font-family: "Bricolage Grotesque", Bahnschrift, "Segoe UI Variable Display", system-ui, sans-serif; font-stretch: 88%; }
+.orbit-text { fill: hsl(var(--muted-foreground) / 0.75); font-family: "Bricolage Grotesque", Bahnschrift, system-ui, sans-serif; font-size: 10.5px; font-weight: 700; letter-spacing: 0.32em; }
+.orbit-text-spin { transform-origin: 160px 160px; animation: route-spin 48s linear infinite; }
+@keyframes poster-shimmer {
+  0%, 55% { background-position: 100% 0; }
+  100% { background-position: 0% 0; }
+}
+
+/* A soft light that follows the pointer across interactive cards. */
+[data-spotlight] { position: relative; isolation: isolate; }
+[data-spotlight]::before {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, -30%), hsl(var(--primary) / 0.14), transparent 50%);
+  opacity: 0;
+  content: "";
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+.dark [data-spotlight]::before {
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, -30%), hsl(var(--primary) / 0.22), transparent 52%);
+}
+[data-spotlight]:hover::before { opacity: 1; }
+
+/* Native selects share the custom select's shape and chevron. */
+.native-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 1.75rem !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b919c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.55rem center;
+  background-repeat: no-repeat;
+  background-size: 0.85rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.native-select:hover:not(:disabled) { border-color: hsl(var(--primary) / 0.4); }
+.native-select:focus-visible { border-color: hsl(var(--primary) / 0.5); outline: none; box-shadow: 0 0 0 4px hsl(var(--primary) / 0.12); }
+.native-select option, .native-select optgroup { background: hsl(var(--popover) / var(--popover-alpha)); color: hsl(var(--popover-foreground)); }
+
+/* Display accents reused across pages. */
+.relay-monogram, .preset-mark, .dash-panel-head h2, .overview-system-title h2 {
+  font-family: "Bricolage Grotesque", Bahnschrift, "Segoe UI Variable Display", system-ui, sans-serif;
+}
+.dash-panel-head h2 .poster-kicker { margin-left: 0.25rem; font-weight: 700; }
+.dash-tile-icon { transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), background-color 200ms ease; }
+.dash-tile:hover .dash-tile-icon { transform: rotate(-8deg) scale(1.08); background: hsl(var(--primary) / 0.16); }
+.relay-face:hover .relay-monogram { transform: rotate(-6deg) scale(1.05); }
+.relay-monogram { transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .dash-tile:hover .dash-tile-icon, .relay-face:hover .relay-monogram { transform: none; }
+}
+

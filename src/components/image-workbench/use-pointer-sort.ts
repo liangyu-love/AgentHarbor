@@ -18,8 +18,14 @@ export function usePointerSort({ onMove, disabled = false, scrollRef }: {
   scrollRef?: RefObject<HTMLElement>;
 }) {
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
+  const dragRef = useRef<{ from: number; over: number } | null>(null);
   const items = useRef(new Map<number, HTMLElement>());
   const press = useRef<Press | null>(null);
+
+  const updateDrag = (next: { from: number; over: number } | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  };
 
   const hit = (x: number, y: number) => {
     for (const [index, node] of items.current) {
@@ -39,7 +45,7 @@ export function usePointerSort({ onMove, disabled = false, scrollRef }: {
 
   const finish = () => {
     press.current = null;
-    setDrag(null);
+    updateDrag(null);
   };
 
   /** Attach to each sortable item so the pointer can be hit-tested against it. */
@@ -58,22 +64,25 @@ export function usePointerSort({ onMove, disabled = false, scrollRef }: {
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
       const start = press.current;
       if (!start || start.pointerId !== event.pointerId) return;
-      if (!drag) {
+      const current = dragRef.current;
+      if (!current) {
         if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < DRAG_THRESHOLD) return;
-        setDrag({ from: start.index, over: start.index });
+        const over = hit(event.clientX, event.clientY) ?? start.index;
+        updateDrag({ from: start.index, over });
         return;
       }
       edgeScroll(event.clientY);
       const over = hit(event.clientX, event.clientY);
-      if (over !== null && over !== drag.over) setDrag({ ...drag, over });
+      if (over !== null && over !== current.over) updateDrag({ ...current, over });
     },
     onPointerUp: () => {
-      if (drag && drag.over !== drag.from) onMove(drag.from, drag.over);
+      const current = dragRef.current;
+      if (current && current.over !== current.from) onMove(current.from, current.over);
       finish();
     },
     onPointerCancel: finish,
     onLostPointerCapture: () => {
-      if (!drag) press.current = null;
+      if (!dragRef.current) press.current = null;
     },
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
       if (disabled || !event.altKey) return;

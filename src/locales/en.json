@@ -3575,5 +3575,94 @@
       "cliUnsupported": "A user-wide variable cannot be set on this system",
       "notRunning": "The Cursor port is not running"
     }
+  },
+  "header": {
+    "searchPlaceholder": "Search commands or jump to...",
+    "searchTitle": "Open command palette ({{shortcut}})",
+    "searchAria": "Open command palette",
+    "openCodexHome": "Open .codex directory",
+    "codexHomeOpened": ".codex directory opened",
+    "openFailed": "Failed to open",
+    "switchToLight": "Switch to light mode",
+    "switchToDark": "Switch to dark mode",
+    "routerStatusAria": "Local router status: {{status}}. Click to manage connections"
+  },
+  "spotlight": {
+    "title": "Command Palette",
+    "description": "Jump to pages, run quick actions, or search MCP servers and local skills",
+    "placeholder": "Search pages, actions, MCP servers, or skills...",
+    "clearSearch": "Clear search",
+    "empty": "No pages or commands match \"{{query}}\"",
+    "emptyHint": "Try searching by page name, quick action, MCP server, or skill keyword",
+    "categories": {
+      "all": "All",
+      "navigation": "Navigation",
+      "actions": "Quick Actions",
+      "mcp": "MCP Servers",
+      "skills": "Local Skills"
+    },
+    "nav": {
+      "overview": "Workspace overview and live routing status",
+      "imageWorkbench": "Ink Studio image generation, prompt library & gallery",
+      "threads": "Codex & Claude Code conversation threads by workspace",
+      "customInstructions": "Global AGENTS.md / CLAUDE.md instructions & templates",
+      "mcp": "MCP servers and multi-client sync matrix",
+      "skills": "Cross-client skill library and backup archive",
+      "maintenance": "System diagnostics, memory optimizer & registry rebuild",
+      "settings": "Appearance, custom wallpaper, proxy & preferences"
+    },
+    "actions": {
+      "restartCodex": "Restart Codex",
+      "restartCodexDesc": "Apply latest configuration and restart local Codex",
+      "restartCodexSent": "Codex restart command sent",
+      "openCodexHome": "Open .codex Directory",
+      "openCodexHomeFallback": "Reveal in file manager",
+      "openSessions": "Open Sessions Directory",
+      "openSessionsFallback": "Browse local conversation logs",
+      "pathOpened": "{{label}} opened",
+      "switchToLight": "Switch to Light Mode",
+      "switchToDark": "Switch to Dark Mode",
+      "toggleThemeDesc": "Toggle between light and dark appearance",
+      "diagnose": "Run System Diagnostics",
+      "diagnoseDesc": "Open maintenance to inspect configs and environment health"
+    },
+    "footer": {
+      "navigate": "Navigate",
+      "confirm": "Select",
+      "close": "Close",
+      "results": "{{count}} results"
+    }
+  },
+  "accountCard": {
+    "copied": "Account copied",
+    "copyFailed": "Copy failed",
+    "nickname": "Display name",
+    "authMode": "Auth mode",
+    "subscription": "Subscription",
+    "validSubscription": "Active",
+    "lastSync": "Last synced",
+    "window5h": "5h",
+    "windowWeekly": "1w",
+    "resetAt": "Resets {{time}}",
+    "currentAccount": "Active account",
+    "refreshQuota": "Refresh account quota",
+    "copyAccount": "Copy account name"
+  },
+  "wallpaper": {
+    "presets": {
+      "aurora": "Aurora Breeze",
+      "cyber": "Neon Night",
+      "sunset": "Twilight Glow",
+      "ocean": "Deep Ocean",
+      "slate": "Quiet Slate"
+    },
+    "unsupportedFormat": "Unsupported file format",
+    "unsupportedFormatDesc": "Please choose a common image format (PNG, JPG, WebP, etc.)",
+    "updated": "Wallpaper updated",
+    "updatedDesc": "Custom wallpaper applied and saved",
+    "saveFailed": "Failed to save wallpaper",
+    "cleared": "Wallpaper cleared",
+    "clearedDesc": "Restored default background",
+    "resetDone": "Reset to default settings"
   }
 }

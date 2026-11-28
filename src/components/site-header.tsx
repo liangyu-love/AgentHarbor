@@ -1,17 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Search, Sun, Moon, FolderOpen } from "lucide-react";
 import { isMacPlatform } from "@/lib/platform";
+import { formatShortcut } from "@/lib/route-shortcuts";
 import { api } from "@/lib/api";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { queryKeys } from "@/lib/query-keys";
 import { formatInvokeError } from "@/lib/invoke-error";
+import { CLIENTS, useRoutingLinks } from "@/components/newapi/use-routing-links";
+import type { Route } from "@/types/navigation";
 
 interface SiteHeaderProps {
   title: string;
+  onNavigate?: (route: Route) => void;
   onOpenSpotlight?: () => void;
   onThemeToggle?: () => void;
   isDarkMode?: boolean;
@@ -20,11 +25,13 @@ interface SiteHeaderProps {
 
 export function SiteHeader({
   title,
+  onNavigate,
   onOpenSpotlight,
   onThemeToggle,
   isDarkMode,
   hasCustomBackground,
 }: SiteHeaderProps) {
+  const { t } = useTranslation();
   const newapi = useQuery({
     queryKey: queryKeys.providers,
     queryFn: api.providers.loadState,
@@ -37,65 +44,122 @@ export function SiteHeader({
     staleTime: 10000,
   });
 
-  const proxyRunning = newapi.data?.proxyRunning ?? false;
+  const { links } = useRoutingLinks(newapi.data?.router);
+  const routeState = !newapi.data?.proxyRunning
+    ? "stopped"
+    : CLIENTS.some((client) => links[client] === "routed")
+      ? "routing"
+      : "listening";
+  const routeLabel = t(
+    routeState === "routing"
+      ? "newapi.topology.hubRouting"
+      : routeState === "listening"
+        ? "newapi.topology.hubListening"
+        : "newapi.topology.hubStopped",
+  );
   const codexHome = snapshot.data?.data.status.paths.codexHome ?? "";
   const isMac = isMacPlatform();
+  const spotlightShortcut = formatShortcut("K");
 
   const handleOpenCodexHome = async () => {
     if (!codexHome) return;
     try {
       await api.openPath(codexHome);
-      toast({ title: ".codex 目录已打开", variant: "default" });
+      toast({ title: t("header.codexHomeOpened"), variant: "default" });
     } catch (err) {
-      toast({ title: "打开失败", description: formatInvokeError(err), variant: "destructive" });
+      toast({ title: t("header.openFailed"), description: formatInvokeError(err), variant: "destructive" });
     }
   };
 
   return (
     <header
+      data-tauri-drag-region={isMac ? "" : undefined}
       className={cn(
-        "flex h-12 shrink-0 items-center justify-between border-b px-4 gap-3 transition-colors",
+        "flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4 transition-colors",
         hasCustomBackground
           ? "wallpaper-bar border-border/50"
           : "border-border/70 bg-background/95 backdrop-blur-md",
       )}
     >
       {/* Left: Sidebar toggle + Title */}
-      <div className="flex items-center gap-2 min-w-0">
-        <SidebarTrigger className="-ml-1 text-muted-foreground hover:text-foreground" />
+      <div className="flex min-w-0 items-center gap-2">
+        <SidebarTrigger
+          data-tauri-no-drag
+          className="-ml-1 text-muted-foreground hover:text-foreground"
+        />
         <Separator orientation="vertical" className="mr-1 !h-4" />
-        <h1 className="text-sm font-semibold tracking-tight truncate text-foreground/90">{title}</h1>
+        <h1 className="truncate font-display text-[14.5px] font-semibold tracking-tight text-foreground/90">
+          {title}
+        </h1>
       </div>
 
       {/* Center: Spotlight Search Trigger */}
       {onOpenSpotlight && (
         <button
           type="button"
+          data-tauri-no-drag
           onClick={onOpenSpotlight}
-          className="app-search-trigger hidden md:flex items-center gap-2 rounded-lg border border-border/80 bg-muted/40 hover:bg-muted px-3 py-1.5 text-xs text-muted-foreground transition-all hover:border-primary/40 hover:text-foreground group shadow-2xs max-w-xs w-full justify-between cursor-pointer"
-          title="打开全局命令搜索 (Spotlight)"
-          aria-label="打开全局命令搜索"
+          className="app-search-trigger group hidden w-full max-w-xs cursor-pointer items-center justify-between gap-2 rounded-xl border border-border/80 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground shadow-2xs transition-all hover:border-primary/40 hover:bg-muted/80 hover:text-foreground md:flex"
+          title={t("header.searchTitle", { shortcut: spotlightShortcut })}
+          aria-label={t("header.searchAria")}
         >
           <div className="flex items-center gap-2 truncate">
-            <Search className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
-            <span className="truncate">全局指令搜索 / 快速跳转...</span>
+            <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
+            <span className="truncate">{t("header.searchPlaceholder")}</span>
           </div>
-          <kbd className="h-4.5 px-1.5 rounded border border-border/60 bg-card font-mono text-[10px] text-muted-foreground shrink-0">
-            {isMac ? "⌘K" : "Ctrl K"}
+          <kbd className="inline-flex h-4.5 shrink-0 items-center rounded-md border border-border/60 bg-card px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+            {spotlightShortcut}
           </kbd>
         </button>
       )}
 
-      {/* Right: Proxy Status & Quick Tools */}
-      <div className="flex items-center gap-2 shrink-0">
-        {proxyRunning && (
-          <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+      {/* Right: Unified Router Status Pill & Quick Tools */}
+      <div data-tauri-no-drag className="flex shrink-0 items-center gap-1.5">
+        {onOpenSpotlight && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground md:hidden"
+            onClick={onOpenSpotlight}
+            title={t("header.searchTitle", { shortcut: spotlightShortcut })}
+            aria-label={t("header.searchAria")}
+          >
+            <Search className="h-4 w-4" />
+          </Button>
+        )}
+
+        {newapi.data && (
+          <button
+            type="button"
+            onClick={() => onNavigate?.("newapi")}
+            aria-label={t("header.routerStatusAria", { status: routeLabel })}
+            title={t("header.routerStatusAria", { status: routeLabel })}
+            className={cn(
+              "hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex",
+              routeState === "routing"
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-400"
+                : routeState === "listening"
+                  ? "border-amber-500/30 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+                  : "border-border/80 bg-muted/50 text-muted-foreground hover:border-border hover:text-foreground",
+            )}
+          >
             <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+              {routeState === "routing" && (
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
+              )}
+              <span
+                className={cn(
+                  "relative inline-flex h-2 w-2 rounded-full",
+                  routeState === "routing"
+                    ? "bg-emerald-500"
+                    : routeState === "listening"
+                      ? "bg-amber-500"
+                      : "bg-muted-foreground/45",
+                )}
+              />
             </span>
-            <span>本地代理在线</span>
-          </div>
+            <span>{routeLabel}</span>
+          </button>
         )}
 
         {codexHome && (
@@ -104,26 +168,27 @@ export function SiteHeader({
             size="icon-sm"
             className="h-8 w-8 text-muted-foreground hover:text-foreground"
             onClick={handleOpenCodexHome}
-            title="打开 .codex 根目录"
-            aria-label="打开 .codex 根目录"
+            title={t("header.openCodexHome")}
+            aria-label={t("header.openCodexHome")}
           >
             <FolderOpen className="h-4 w-4" />
           </Button>
         )}
 
+        {/* Sidebar carries the desktop theme switch; keep a mobile shortcut here when the sidebar is hidden. */}
         {onThemeToggle && (
           <Button
             variant="ghost"
             size="icon-sm"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground active:scale-95 transition-transform"
+            className="h-8 w-8 text-muted-foreground transition-transform hover:text-foreground active:scale-95 md:hidden"
             onClick={onThemeToggle}
-            title={isDarkMode ? "切换为浅色模式" : "切换为深色模式"}
-            aria-label={isDarkMode ? "切换为浅色模式" : "切换为深色模式"}
+            title={isDarkMode ? t("header.switchToLight") : t("header.switchToDark")}
+            aria-label={isDarkMode ? t("header.switchToLight") : t("header.switchToDark")}
           >
             {isDarkMode ? (
-              <Sun className="h-4 w-4 transition-transform duration-300 rotate-0 hover:rotate-45" />
+              <Sun className="h-4 w-4 rotate-0 transition-transform duration-300 hover:rotate-45" />
             ) : (
-              <Moon className="h-4 w-4 transition-transform duration-300 -rotate-12 hover:rotate-0" />
+              <Moon className="h-4 w-4 -rotate-12 transition-transform duration-300 hover:rotate-0" />
             )}
           </Button>
         )}

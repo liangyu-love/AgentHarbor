@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { SegmentedOptions } from "@/components/ui/segmented-options";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -60,29 +61,30 @@ export function CustomInstructionsPage() {
       : "codex",
   );
   const [busy, setBusy] = useState(false);
+  const handleSourceChange = (value: string) => {
+    localStorage.setItem(storageKeys.instructionSource, value);
+    setSource(value as Source);
+  };
   return (
-    <div className="space-y-4">
-      <SegmentedOptions
-        value={source}
-        items={[
-          { value: "codex", label: "Codex", disabled: busy },
-          { value: "claudeCode", label: "Claude Code", disabled: busy },
-        ]}
-        onChange={(value) => {
-          localStorage.setItem(storageKeys.instructionSource, value);
-          setSource(value as Source);
-        }}
-      />
-      <InstructionsWorkspace key={source} source={source} onBusy={setBusy} />
-    </div>
+    <InstructionsWorkspace
+      key={source}
+      source={source}
+      sourceBusy={busy}
+      onSourceChange={handleSourceChange}
+      onBusy={setBusy}
+    />
   );
 }
 
 function InstructionsWorkspace({
   source,
+  sourceBusy,
+  onSourceChange,
   onBusy,
 }: {
   source: Source;
+  sourceBusy: boolean;
+  onSourceChange: (value: string) => void;
   onBusy: (busy: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -241,32 +243,47 @@ function InstructionsWorkspace({
 
   return (
     <div className="space-y-5" data-instruction-workspace={source}>
-      <PageHero kicker="Instructions" icon={<FileCode2 />} title={t("customInstructions.title")}
-        description={t("customInstructions.description")} actions={<>
-          <SegmentedOptions
-            value={tab}
-            onChange={setTab}
-            items={[
-              {
-                value: "configure",
-                label: t("customInstructions.configureTab"),
-              },
-              {
-                value: "templates",
-                label: t("customInstructions.templatesTab"),
-              },
-            ]}
-          />
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t("common.refresh")}
-            disabled={busy || stateQuery.isFetching}
-            onClick={() => void stateQuery.refetch()}
-          >
-            <RotateCw className="h-4 w-4" />
-          </Button>
-      </>} />
+      <PageHero
+        kicker="Instructions"
+        icon={<FileCode2 />}
+        title={t("customInstructions.title")}
+        description={t("customInstructions.description")}
+        actions={
+          <>
+            <SegmentedOptions
+              value={source}
+              items={[
+                { value: "codex", label: "Codex", disabled: sourceBusy },
+                { value: "claudeCode", label: "Claude Code", disabled: sourceBusy },
+              ]}
+              onChange={onSourceChange}
+            />
+            <SegmentedOptions
+              value={tab}
+              onChange={setTab}
+              items={[
+                {
+                  value: "configure",
+                  label: t("customInstructions.configureTab"),
+                },
+                {
+                  value: "templates",
+                  label: t("customInstructions.templatesTab"),
+                },
+              ]}
+            />
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={t("common.refresh")}
+              disabled={busy || stateQuery.isFetching}
+              onClick={() => void stateQuery.refetch()}
+            >
+              <RotateCw className="h-4 w-4" />
+            </Button>
+          </>
+        }
+      />
       {stateQuery.isError ? (
         <BentoCard role="alert">
           <p>{t("customInstructions.loadFailed")}</p>
@@ -278,7 +295,11 @@ function InstructionsWorkspace({
           </Button>
         </BentoCard>
       ) : stateQuery.isPending ? (
-        <p role="status">{t("baseline.loading")}</p>
+        <div role="status" aria-busy="true" aria-label={t("baseline.loading")} className="space-y-4">
+          <Skeleton className="h-5 w-72 rounded-md" />
+          <Skeleton className="h-40 rounded-[22px]" />
+          <Skeleton className="h-[360px] rounded-[22px]" />
+        </div>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2 text-sm">

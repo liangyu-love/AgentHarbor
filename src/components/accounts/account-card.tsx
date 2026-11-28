@@ -55,9 +55,11 @@ function statusStyle(status: CodexAccountSummary["usageStatus"]) {
 function QuotaRing({
   label,
   window,
+  resetTemplate,
 }: {
   label: string;
   window: AccountRateLimitWindow | null;
+  resetTemplate: (time: string) => string;
 }) {
   const gradientId = useId();
   const value = window?.remainingPercent ?? null;
@@ -90,7 +92,7 @@ function QuotaRing({
     const d = new Date(window.resetsAt * 1000);
     const dateStr = `${d.getMonth() + 1}/${d.getDate()}`;
     const timeStr = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-    resetTimeFormatted = `${dateStr} ${timeStr} 重置`;
+    resetTimeFormatted = resetTemplate(`${dateStr} ${timeStr}`);
   }
 
   return (
@@ -195,10 +197,10 @@ export function AccountCard({
     try {
       await navigator.clipboard.writeText(account.email || account.displayName);
       setCopied(true);
-      toast({ title: "已复制账号" });
+      toast({ title: t("accountCard.copied") });
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast({ title: "复制失败", variant: "destructive" });
+      toast({ title: t("accountCard.copyFailed"), variant: "destructive" });
     }
   };
 
@@ -208,12 +210,22 @@ export function AccountCard({
   return (
     <article
       className={cn(
-        "group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-card/90 backdrop-blur-md transition-all duration-300",
+        "group relative flex flex-col justify-between overflow-hidden rounded-[22px] border bg-card/95 backdrop-blur-md transition-all duration-300",
         account.isActive
-          ? "border-emerald-500/40 ring-1 ring-emerald-500/20 shadow-[0_12px_32px_-12px_rgba(16,185,129,0.18)]"
-          : "border-border/80 hover:border-primary/40 hover:shadow-lg hover:-translate-y-0.5",
+          ? "border-emerald-500/45 ring-1 ring-emerald-500/20 shadow-[0_14px_36px_-14px_rgba(16,185,129,0.28)] dark:shadow-[inset_0_1px_0_rgba(16,185,129,0.25),0_18px_40px_-16px_rgba(16,185,129,0.3)]"
+          : "border-border/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_10px_24px_-18px_rgba(15,23,42,0.16)] hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-[0_16px_32px_-16px_hsl(var(--primary)/0.35)] dark:border-white/[0.08] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_14px_30px_-20px_rgba(0,0,0,0.75)]",
       )}
     >
+      {/* Top luminous accent bar */}
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 h-[3px] transition-opacity duration-300",
+          account.isActive
+            ? "bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 opacity-100"
+            : "bg-gradient-to-r from-primary/70 via-violet-500/60 to-cyan-400/70 opacity-0 group-hover:opacity-100",
+        )}
+      />
       {/* Top Header: Email Title + Status Badge */}
       <div className="px-4 pb-2.5 pt-3.5">
         <div className="flex items-center justify-between gap-2.5">
@@ -281,7 +293,7 @@ export function AccountCard({
             <User className="h-3.5 w-3.5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] text-muted-foreground">用户昵称</p>
+            <p className="text-[11px] text-muted-foreground">{t("accountCard.nickname")}</p>
             <p className="truncate font-semibold text-foreground/90" title={account.displayName}>
               {account.displayName || "—"}
             </p>
@@ -294,7 +306,7 @@ export function AccountCard({
             <Shield className="h-3.5 w-3.5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] text-muted-foreground">认证模式</p>
+            <p className="text-[11px] text-muted-foreground">{t("accountCard.authMode")}</p>
             <p className="truncate font-semibold text-foreground/90">
               {t("accounts.chatgptOauth")}
             </p>
@@ -307,9 +319,9 @@ export function AccountCard({
             <ShieldCheck className="h-3.5 w-3.5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] text-muted-foreground">订阅状态</p>
+            <p className="text-[11px] text-muted-foreground">{t("accountCard.subscription")}</p>
             <p className="truncate font-semibold text-foreground/90">
-              {account.usageStatus === "healthy" ? "有效订阅" : statusText}
+              {account.usageStatus === "healthy" ? t("accountCard.validSubscription") : statusText}
             </p>
           </div>
         </div>
@@ -320,7 +332,7 @@ export function AccountCard({
             <Calendar className="h-3.5 w-3.5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] text-muted-foreground">最近同步</p>
+            <p className="text-[11px] text-muted-foreground">{t("accountCard.lastSync")}</p>
             <p className="truncate font-semibold text-foreground/90" title={account.lastUsageAt ? new Date(account.lastUsageAt * 1000).toLocaleString() : undefined}>
               {account.lastUsageAt
                 ? new Date(account.lastUsageAt * 1000).toLocaleString()
@@ -332,12 +344,20 @@ export function AccountCard({
 
       {/* Quota Ring Dual Displays */}
       <div className="flex items-center justify-around divide-x divide-border/50 px-2 py-2.5">
-        <QuotaRing label="5小时" window={account.primaryWindow} />
-        <QuotaRing label="1周" window={account.secondaryWindow} />
+        <QuotaRing
+          label={t("accountCard.window5h")}
+          window={account.primaryWindow}
+          resetTemplate={(time) => t("accountCard.resetAt", { time })}
+        />
+        <QuotaRing
+          label={t("accountCard.windowWeekly")}
+          window={account.secondaryWindow}
+          resetTemplate={(time) => t("accountCard.resetAt", { time })}
+        />
       </div>
 
       {account.usageError && (
-        <p className="mx-4 mb-3 rounded-xl bg-destructive/10 px-3 py-2 text-[11px] leading-relaxed text-destructive border border-destructive/20">
+        <p className="mx-4 mb-3 rounded-xl bg-destructive/10 px-3 py-2 text-[11px] leading-relaxed text-destructive border border-destructive/20 select-text">
           {account.usageError}
         </p>
       )}
@@ -349,7 +369,7 @@ export function AccountCard({
           {account.isActive ? (
             <div className="flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400 text-xs">
               <Check className="h-4 w-4" />
-              <span>当前账号</span>
+              <span>{t("accountCard.currentAccount")}</span>
             </div>
           ) : (
             <Button
@@ -359,7 +379,7 @@ export function AccountCard({
               onClick={onSwitch}
               disabled={switching}
             >
-              {switching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogIn className="h-3.5 w-3.5" />}
+              {switching ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <LogIn className="h-3.5 w-3.5" />}
               <span>{switching ? t("accounts.switching") : t("accounts.setCurrent")}</span>
             </Button>
           )}
@@ -373,10 +393,10 @@ export function AccountCard({
             className="h-7 w-7 rounded-xl text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-xs transition-all"
             onClick={onRefresh}
             disabled={refreshing}
-            title="刷新该账号额度"
-            aria-label="刷新该账号额度"
+            title={t("accountCard.refreshQuota")}
+            aria-label={t("accountCard.refreshQuota")}
           >
-            <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin text-primary")} />
+            <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin text-primary motion-reduce:animate-none")} />
           </Button>
 
           <Button
@@ -384,8 +404,8 @@ export function AccountCard({
             size="icon-sm"
             className="h-7 w-7 rounded-xl text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-xs transition-all"
             onClick={handleCopy}
-            title="复制账号名称"
-            aria-label="复制账号名称"
+            title={t("accountCard.copyAccount")}
+            aria-label={t("accountCard.copyAccount")}
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
           </Button>

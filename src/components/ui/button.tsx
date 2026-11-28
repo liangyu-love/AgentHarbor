@@ -10,16 +10,16 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow hover:bg-primary/90",
+          "bg-gradient-to-b from-primary via-primary to-primary/90 text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.26),0_1px_2px_rgba(0,0,0,0.14),0_10px_22px_-10px_hsl(var(--primary)/0.75)] hover:brightness-[1.06] hover:-translate-y-[0.5px] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_2px_4px_rgba(0,0,0,0.16),0_14px_26px_-10px_hsl(var(--primary)/0.85)]",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
+          "bg-gradient-to-b from-destructive to-destructive/90 text-destructive-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_18px_-10px_hsl(var(--destructive)/0.7)] hover:brightness-105",
         outline:
-          "border border-input bg-background shadow-sm hover:bg-primary hover:text-primary-foreground hover:border-primary",
+          "border border-input bg-card/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:bg-primary hover:text-primary-foreground hover:border-primary hover:shadow-[0_8px_18px_-10px_hsl(var(--primary)/0.65)]",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
+          "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
-        soft: "bg-primary/8 text-primary hover:bg-primary/12",
+        soft: "bg-primary/10 text-primary ring-1 ring-inset ring-primary/15 hover:bg-primary/15",
       },
       size: {
         default: "h-9 px-4 py-2",

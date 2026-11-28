@@ -39,6 +39,7 @@ import {
 import { createAppQueryClient } from "@/lib/query-client";
 import { api } from "@/lib/api";
 import { isMacPlatform } from "@/lib/platform";
+import { routeForShortcutKey } from "@/lib/route-shortcuts";
 import { cn } from "@/lib/utils";
 import {
   CustomBackgroundProvider,
@@ -149,17 +150,32 @@ function MainApp() {
     return () => { i18n.off("languageChanged", sync); };
   }, [i18n]);
 
-  // Global Ctrl+K / Cmd+K listener
+  // Global Cmd/Ctrl+K (Spotlight) and Cmd/Ctrl+1..9 / Cmd/Ctrl+, (quick route switch)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      const lower = e.key.toLowerCase();
+      if (lower === "k") {
         e.preventDefault();
         setCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+      if (commandPaletteOpen) return;
+      // Avoid hijacking shortcuts while a modal is open or user is typing in a text field.
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      const nextRoute = routeForShortcutKey(lower);
+      if (nextRoute) {
+        e.preventDefault();
+        setRoute(nextRoute);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [commandPaletteOpen]);
 
   const prewarmRoutes = useDeferredReady(900);
   useEffect(() => {
@@ -254,15 +270,21 @@ function MainApp() {
     <div
       className={cn(
         "flex h-screen w-screen overflow-hidden transition-colors",
-        hasCustomBackground ? "bg-transparent" : "bg-[#FFFFFF] dark:bg-background",
+        hasCustomBackground ? "bg-transparent" : "app-canvas",
       )}
     >
       <CustomBackgroundLayer />
-      <div
-        className="fixed inset-x-0 top-0 z-[60]"
-        data-tauri-drag-region
-        style={{ WebkitAppRegion: "drag", height: DRAG_REGION_HEIGHT } as CSSProperties}
-      />
+      {DRAG_REGION_HEIGHT > 0 && (
+        <div
+          className="fixed left-0 top-0 z-[60]"
+          data-tauri-drag-region
+          style={{
+            WebkitAppRegion: "drag",
+            height: DRAG_REGION_HEIGHT,
+            width: sidebarOpen ? SIDEBAR_EXPANDED_WIDTH_PX : SIDEBAR_COLLAPSED_WIDTH_PX,
+          } as CSSProperties}
+        />
+      )}
 
       <SidebarProvider
         open={sidebarOpen}
@@ -293,6 +315,7 @@ function MainApp() {
         >
           <SiteHeader
             title={t(routeLabelKey)}
+            onNavigate={setRoute}
             onOpenSpotlight={() => setCommandPaletteOpen(true)}
             onThemeToggle={() => handleThemeChange(resolvedTheme === "dark" ? "light" : "dark")}
             isDarkMode={resolvedTheme === "dark"}

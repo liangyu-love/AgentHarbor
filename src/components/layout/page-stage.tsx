@@ -35,11 +35,12 @@ export function PageStage({
   return (
     <section
       data-page-scroll-container={scrollable ? "" : undefined}
+      data-page-inactive={state !== "active" ? "" : undefined}
       aria-hidden={state !== "active"}
       style={shellTransitionStyle}
       className={cn(
         "absolute inset-0 [will-change:opacity] transition-opacity motion-reduce:transition-none",
-        scrollable ? "overflow-y-auto scrollbar-hide" : "overflow-hidden",
+        scrollable ? "overflow-y-auto" : "overflow-hidden",
         state === "active" && "z-20 opacity-100 pointer-events-auto",
         state === "exiting" && "z-10 opacity-0 pointer-events-none",
         state === "idle" && "z-0 opacity-0 pointer-events-none",

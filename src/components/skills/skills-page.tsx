@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SearchField } from "@/components/ui/search-field";
 import { SegmentedOptions } from "@/components/ui/segmented-options";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { SkillApp, SkillInfo, SkillLibraryView, SkillView, UnmanagedSkill } from "@/types";
 import { SKILL_APPS, SkillsMatrix } from "./skills-matrix";
 import { useSkillLibrary, type SkillLibrary } from "./use-skill-library";
@@ -94,7 +95,31 @@ export function SkillsPage() {
       </div>
     );
   }
-  if (!view) return <p role="status" className="p-4 text-muted-foreground">{t("baseline.loading")}</p>;
+  if (!view) {
+    return (
+      <div role="status" aria-busy="true" aria-label={t("baseline.loading")} className="space-y-5">
+        <Skeleton className="h-[184px] rounded-3xl" />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <Skeleton className="h-9 w-72 rounded-full" />
+          <Skeleton className="h-9 w-full rounded-xl lg:max-w-sm" />
+        </div>
+        <div className="harbor-card space-y-3">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="flex items-center justify-between gap-4 border-b border-border/50 pb-3 last:border-b-0 last:pb-0">
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-40 rounded-md" />
+                <Skeleton className="h-3 w-72 rounded-md" />
+              </div>
+              <div className="flex gap-3">
+                <Skeleton className="h-5 w-9 rounded-full" />
+                <Skeleton className="h-5 w-9 rounded-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   const importable = view.unmanaged.filter(canImport);
   const pick = async () => {

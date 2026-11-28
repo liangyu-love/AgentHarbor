@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SearchField } from "@/components/ui/search-field";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { McpApp, McpCellState, McpKind, McpServerView } from "@/types";
 import { McpEditor } from "./mcp-editor";
 import { McpMatrix, copyText } from "./mcp-matrix";
@@ -50,7 +51,36 @@ export function McpPage() {
       </div>
     );
   }
-  if (!view) return <p role="status" className="p-4 text-muted-foreground">{t("baseline.loading")}</p>;
+  if (!view) {
+    return (
+      <div role="status" aria-busy="true" aria-label={t("baseline.loading")} className="space-y-5">
+        <Skeleton className="h-[184px] rounded-3xl" />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <Skeleton className="h-9 w-full rounded-xl lg:max-w-md" />
+          <div className="flex gap-2">
+            <Skeleton className="h-7 w-16 rounded-full" />
+            <Skeleton className="h-7 w-16 rounded-full" />
+            <Skeleton className="h-7 w-16 rounded-full" />
+          </div>
+        </div>
+        <div className="harbor-card space-y-3">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="flex items-center justify-between gap-4 border-b border-border/50 pb-3 last:border-b-0 last:pb-0">
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-36 rounded-md" />
+                <Skeleton className="h-3 w-64 rounded-md" />
+              </div>
+              <div className="flex gap-3">
+                <Skeleton className="h-5 w-9 rounded-full" />
+                <Skeleton className="h-5 w-9 rounded-full" />
+                <Skeleton className="h-5 w-9 rounded-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   const importAll = () => void library.run(api.importMcpServers,
     next => next.added.length > 0 ? t("mcp.imported", { count: next.added.length }) : t("mcp.nothingImported"));

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import { BookmarkPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
@@ -66,22 +66,24 @@ export function PromptTemplateDialog({ library, request, onClose }: {
   onClose: () => void;
 }) {
   const { groups, templateCount, book } = library;
+  const [syncedRequest, setSyncedRequest] = useState<TemplateEditorRequest | null>(null);
   const [groupId, setGroupId] = useState("");
   const [newGroupName, setNewGroupName] = useState(DEFAULT_GROUP_NAME);
   const [draft, setDraft] = useState<TemplateDraft>({ title: "", note: "", prompt: "" });
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
-  // Each request starts a fresh form.
-  useEffect(() => {
-    if (!request) return;
-    const preferred = [request.groupId, rememberedGroup()].find(id => groups.some(group => group.id === id));
-    setGroupId(preferred ?? groups[0]?.id ?? NEW_GROUP);
-    setNewGroupName(DEFAULT_GROUP_NAME);
-    setDraft(request.start ?? request.draft);
-    setSaving(false);
-    // Groups only seed the selection; later changes must not reset the form.
-  }, [request]);
+  // Sync synchronously when a new request arrives so the dialog never flashes stale text for a frame.
+  if (request !== syncedRequest) {
+    setSyncedRequest(request);
+    if (request) {
+      const preferred = [request.groupId, rememberedGroup()].find(id => groups.some(group => group.id === id));
+      setGroupId(preferred ?? groups[0]?.id ?? NEW_GROUP);
+      setNewGroupName(DEFAULT_GROUP_NAME);
+      setDraft(request.start ?? request.draft);
+      setSaving(false);
+    }
+  }
 
   const creatingGroup = groupId === NEW_GROUP;
   const trimmedGroupName = newGroupName.trim();

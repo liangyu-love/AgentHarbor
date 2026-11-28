@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Activity, FileDown, FileUp, Plus, RadioTower, Search, Waypoints, X } from "lucide-react";
+import { PageHero } from "@/components/layout/page-hero";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CountUp } from "@/components/ui/count-up";
@@ -60,20 +61,15 @@ export function RelayList({ store, view, providers, onEdit, onTest, onRemove, on
 
   return (
     <section className="space-y-4" aria-labelledby="newapi-providers-title">
-      <div className="route-surface route-rise relative overflow-hidden rounded-3xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
-        <div className="relative flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
-                <RadioTower className="h-[18px] w-[18px]" />
-              </span>
-              <div className="min-w-0">
-                <h2 id="newapi-providers-title" className="poster-title text-2xl">{t("newapi.providersSection")}</h2>
-                <p className="text-[13px] text-muted-foreground">{t("newapi.relayLibraryDesc")}</p>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHero
+        kicker="Relay Library"
+        icon={<RadioTower />}
+        titleAs="h2"
+        titleId="newapi-providers-title"
+        title={t("newapi.providersSection")}
+        description={t("newapi.relayLibraryDesc")}
+        actions={
+          <>
             <RainbowButton className="h-9 rounded-xl px-3.5" onClick={() => onEdit(null)} disabled={mutationLocked}>
               <Plus className="h-4 w-4" />
               {t("newapi.addProvider")}
@@ -95,10 +91,10 @@ export function RelayList({ store, view, providers, onEdit, onTest, onRemove, on
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        </div>
-
-        <div className="relative mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-relay-overview>
+          </>
+        }
+      >
+        <div className="relative grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-relay-overview>
           <Stat label={t("newapi.relayStatSites")}
             caption={t("newapi.relayStatConfigs", { count: providers.length })}>
             <CountUp value={groups.length} />
@@ -153,7 +149,7 @@ export function RelayList({ store, view, providers, onEdit, onTest, onRemove, on
             ))}
           </div>
         )}
-      </div>
+      </PageHero>
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative flex h-9 min-w-[12rem] flex-1 items-center sm:max-w-xs">

@@ -3575,5 +3575,94 @@
       "cliUnsupported": "这个系统上无法设置用户级环境变量",
       "notRunning": "Cursor 接入端口没有运行"
     }
+  },
+  "header": {
+    "searchPlaceholder": "全局指令搜索 / 快速跳转...",
+    "searchTitle": "打开全局命令搜索 ({{shortcut}})",
+    "searchAria": "打开全局命令搜索",
+    "openCodexHome": "打开 .codex 根目录",
+    "codexHomeOpened": ".codex 目录已打开",
+    "openFailed": "打开失败",
+    "switchToLight": "切换为浅色模式",
+    "switchToDark": "切换为深色模式",
+    "routerStatusAria": "本地路由状态：{{status}}，点击管理连接"
+  },
+  "spotlight": {
+    "title": "全局命令面板",
+    "description": "快速跳转页面、执行常用操作、检索 MCP 服务或本地技能",
+    "placeholder": "搜索页面、常用指令、MCP 或 Skill...",
+    "clearSearch": "清空搜索",
+    "empty": "未找到与「{{query}}」相关的页面或指令",
+    "emptyHint": "尝试搜索页面名称、快捷指令、MCP 服务名或技能关键字",
+    "categories": {
+      "all": "全部",
+      "navigation": "页面导航",
+      "actions": "快捷指令与操作",
+      "mcp": "MCP 服务",
+      "skills": "本地技能"
+    },
+    "nav": {
+      "overview": "主工作台与核心能力总览",
+      "imageWorkbench": "丹青生图画卷、提示词模板与历史画册",
+      "threads": "按项目归档的 Codex / Claude Code 对话线程与导出",
+      "customInstructions": "全局 AGENTS.md / CLAUDE.md 自定义指令与模板",
+      "mcp": "MCP 工具协议与多客户端同步矩阵",
+      "skills": "跨客户端技能库与历史备份归档",
+      "maintenance": "系统健康诊断、内存优化与注册表重构",
+      "settings": "外观主题、自定义壁纸、网络代理与系统偏好"
+    },
+    "actions": {
+      "restartCodex": "重启 Codex 进程",
+      "restartCodexDesc": "应用最新配置并重启本地 Codex",
+      "restartCodexSent": "Codex 重启指令已发送",
+      "openCodexHome": "打开 .codex 根目录",
+      "openCodexHomeFallback": "在文件管理器中查看",
+      "openSessions": "打开 Sessions 会话目录",
+      "openSessionsFallback": "查看本地对话日志",
+      "pathOpened": "{{label}} 已打开",
+      "switchToLight": "切换为浅色模式",
+      "switchToDark": "切换为深色模式",
+      "toggleThemeDesc": "快速切换系统外观配色",
+      "diagnose": "运行系统诊断",
+      "diagnoseDesc": "前往系统维护检查配置文件与环境健康"
+    },
+    "footer": {
+      "navigate": "选择",
+      "confirm": "确认",
+      "close": "关闭",
+      "results": "{{count}} 项结果"
+    }
+  },
+  "accountCard": {
+    "copied": "已复制账号",
+    "copyFailed": "复制失败",
+    "nickname": "用户昵称",
+    "authMode": "认证模式",
+    "subscription": "订阅状态",
+    "validSubscription": "有效订阅",
+    "lastSync": "最近同步",
+    "window5h": "5小时",
+    "windowWeekly": "1周",
+    "resetAt": "{{time}} 重置",
+    "currentAccount": "当前账号",
+    "refreshQuota": "刷新该账号额度",
+    "copyAccount": "复制账号名称"
+  },
+  "wallpaper": {
+    "presets": {
+      "aurora": "极光微风",
+      "cyber": "霓虹幻夜",
+      "sunset": "暮光晚霞",
+      "ocean": "深邃蔚蓝",
+      "slate": "素雅岩灰"
+    },
+    "unsupportedFormat": "文件格式不支持",
+    "unsupportedFormatDesc": "请选择常见的图片格式（PNG、JPG、WebP 等）",
+    "updated": "壁纸已更新",
+    "updatedDesc": "自定义壁纸已应用并持久保存",
+    "saveFailed": "保存壁纸失败",
+    "cleared": "壁纸已清除",
+    "clearedDesc": "已恢复默认背景",
+    "resetDone": "已重置为默认设置"
   }
 }

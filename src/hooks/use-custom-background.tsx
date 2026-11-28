@@ -7,6 +7,7 @@ import React, {
   useState,
   type ReactNode,
 } from "react";
+import i18n from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
 import { storageKeys } from "@/lib/storage-keys";
 import { formatInvokeError } from "@/lib/invoke-error";
@@ -278,8 +279,8 @@ export function CustomBackgroundProvider({ children }: { children: ReactNode }) 
     async (file: File) => {
       if (!file.type.startsWith("image/")) {
         toast({
-          title: "文件格式不支持",
-          description: "请选择常见的图片格式（PNG、JPG、WebP 等）",
+          title: i18n.t("wallpaper.unsupportedFormat"),
+          description: i18n.t("wallpaper.unsupportedFormatDesc"),
           variant: "destructive",
         });
         return;
@@ -299,13 +300,13 @@ export function CustomBackgroundProvider({ children }: { children: ReactNode }) 
           enabled: true,
         }));
         toast({
-          title: "壁纸已更新",
-          description: "自定义壁纸已应用并持久保存",
+          title: i18n.t("wallpaper.updated"),
+          description: i18n.t("wallpaper.updatedDesc"),
           variant: "success",
         });
       } catch (err) {
         toast({
-          title: "保存壁纸失败",
+          title: i18n.t("wallpaper.saveFailed"),
           description: formatInvokeError(err),
           variant: "destructive",
         });
@@ -328,8 +329,8 @@ export function CustomBackgroundProvider({ children }: { children: ReactNode }) 
         enabled: false,
       }));
       toast({
-        title: "壁纸已清除",
-        description: "已恢复默认背景",
+        title: i18n.t("wallpaper.cleared"),
+        description: i18n.t("wallpaper.clearedDesc"),
         variant: "default",
       });
     } catch {
@@ -346,7 +347,7 @@ export function CustomBackgroundProvider({ children }: { children: ReactNode }) 
       setCustomImageUrl(null);
       setSettings(DEFAULT_SETTINGS);
       toast({
-        title: "已重置为默认设置",
+        title: i18n.t("wallpaper.resetDone"),
         variant: "default",
       });
     } catch {
