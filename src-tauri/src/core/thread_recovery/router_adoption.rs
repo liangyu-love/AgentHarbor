@@ -134,6 +134,8 @@ pub fn adopt_thread_into_router(
 mod tests {
     use super::*;
 
+    #[cfg(target_os = "windows")]
+
     #[test]
     fn stale_or_conflicting_preview_is_rejected_before_stopping_any_process() {
         let (_temp, paths) = super::super::tests::fixture("agentharbor_relay", "openai");

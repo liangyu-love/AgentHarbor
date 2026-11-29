@@ -499,6 +499,12 @@ fn msix_activate(app_id: &Path) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+/// Only Windows resolves an MSIX identity; elsewhere the arm is unreachable but must compile.
+#[cfg(not(target_os = "windows"))]
+fn msix_activate(_app_id: &Path) -> Result<(), String> {
+    Err("MSIX activation is only available on Windows".to_owned())
+}
+
 #[cfg(all(any(windows, target_os = "macos"), test))]
 fn app_identity(paths: &DesktopPaths) -> Option<AppIdentity> {
     resolve_identity(paths).ok().flatten()

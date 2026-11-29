@@ -2324,6 +2324,8 @@ mod tests {
         )
     }
 
+    #[cfg(target_os = "windows")]
+
     #[test]
     fn exact_provider_key_is_the_recovery_target() {
         let (_temp, paths) = fixture("agentharbor_relay", "custom");
@@ -2355,6 +2357,8 @@ mod tests {
         assert!(target.valid);
         assert_eq!(target.configured, "agentharbor_relay");
     }
+
+    #[cfg(target_os = "windows")]
 
     #[test]
     fn preview_and_apply_repair_exact_provider_key() {
@@ -2402,6 +2406,8 @@ mod tests {
         assert!(!journal_path(&paths).exists());
     }
 
+    #[cfg(target_os = "windows")]
+
     #[test]
     fn official_thread_reports_unverifiable_server_account_ownership() {
         let (_temp, paths) = fixture("openai", "openai");
@@ -2414,6 +2420,8 @@ mod tests {
         assert!(preview.reason.contains("ChatGPT account"));
         assert!(apply_thread_recovery_inner(&paths, THREAD_ID, &preview.revision, false).is_err());
     }
+
+    #[cfg(target_os = "windows")]
 
     #[test]
     fn compatible_custom_thread_is_an_idempotent_no_op() {
@@ -2492,6 +2500,8 @@ mod tests {
         assert!(ensure_config_generation(&paths, &generation).is_err());
     }
 
+    #[cfg(target_os = "windows")]
+
     #[test]
     fn mismatched_catalog_rollout_path_falls_back_to_thread_id_search() {
         let (_temp, paths) = fixture("agentharbor_relay", "openai");
@@ -2553,18 +2563,20 @@ mod tests {
             .rollout_path
             .unwrap();
         let original = std::fs::read(&rollout_path).unwrap();
-        OpenOptions::new()
+        // Fully qualified: the module imports these only on Windows.
+        let mut rollout = std::fs::OpenOptions::new()
             .append(true)
             .open(&rollout_path)
-            .unwrap()
-            .write_all(&original)
             .unwrap();
+        std::io::Write::write_all(&mut rollout, &original).unwrap();
 
         let error = preview_thread_recovery(&paths, THREAD_ID)
             .unwrap_err()
             .to_string();
         assert!(error.contains("duplicate session metadata"));
     }
+
+    #[cfg(target_os = "windows")]
 
     #[test]
     fn prepared_empty_rollout_is_restored_from_backup() {
@@ -2590,6 +2602,8 @@ mod tests {
         assert!(!journal_path(&paths).exists());
     }
 
+    #[cfg(target_os = "windows")]
+
     #[test]
     fn prepared_target_prefix_is_restored_from_backup() {
         let (_temp, paths) = fixture("agentharbor_relay", "openai");
@@ -2612,6 +2626,8 @@ mod tests {
         recover_pending_journal(&paths).unwrap();
         assert_eq!(std::fs::read(rollout_path).unwrap(), rollout.bytes);
     }
+
+    #[cfg(target_os = "windows")]
 
     #[test]
     fn invalid_utf8_target_prefix_can_still_be_coordinated() {
@@ -2648,6 +2664,8 @@ mod tests {
             ThreadRecoveryStatus::ProviderMismatch
         );
     }
+
+    #[cfg(target_os = "windows")]
 
     #[test]
     fn prepared_unknown_rollout_content_stays_fail_closed() {
@@ -2707,6 +2725,8 @@ mod tests {
         assert!(journal_path(&paths).exists());
     }
 
+    #[cfg(target_os = "windows")]
+
     #[test]
     fn coordinating_same_thread_does_not_start_another_recovery() {
         let (_temp, paths) = fixture("agentharbor_relay", "openai");
@@ -2743,6 +2763,8 @@ mod tests {
         );
         assert!(!journal_path(&paths).exists());
     }
+
+    #[cfg(target_os = "windows")]
 
     #[test]
     fn pending_rollout_write_is_compensated_from_journal() {

@@ -143,8 +143,9 @@ const THEMES = ["light", "dark"];
 
 const fixture = await readFile(path.join(root, "scripts/fixtures/frontend-regressions.tsx"), "utf8");
 const bundle = await esbuild.build({ stdin: { contents: fixture, loader: "tsx", resolveDir: root },
-  bundle: true, write: false, format: "iife", platform: "browser", loader: { ".css": "empty" }, alias: { "@": path.join(root, "src") },
-  define: { "process.env.NODE_ENV": '"production"' } });
+  bundle: true, write: false, format: "iife", platform: "browser", loader: { ".svg": "dataurl", ".css": "empty" }, alias: { "@": path.join(root, "src") },
+  // Same as the regression suite: the IIFE bundle has no import.meta; asset URLs resolve against the fixture origin.
+  define: { "process.env.NODE_ENV": '"production"', "import.meta.url": '"http://127.0.0.1/fixture.js"' } });
 const css = await readBuiltCss(root);
 
 const server = http.createServer((request, response) => {
@@ -164,7 +165,9 @@ await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const address = "http://127.0.0.1:" + server.address().port;
 await mkdir(mode === "capture" ? baselineDir : currentDir, { recursive: true });
 
-const browser = await playwright.chromium.launch({ headless: true, channel: "chromium",
+// Like the regression suite: a local Chrome when Playwright's own build is not installed.
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+const browser = await playwright.chromium.launch({ headless: true, ...(executablePath ? { executablePath } : { channel: "chromium" }),
   // Tiled GPU raster occasionally shifts single pixels under overlays; keep raster deterministic.
   args: ["--disable-gpu", "--disable-partial-raster", "--force-color-profile=srgb"] });
 const failures = [];
