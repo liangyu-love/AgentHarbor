@@ -44,4 +44,5 @@ export const queryKeys = {
   autostart: ["autostart"],
   memoryStatus: ["memory", "status"],
   memoryAreas: ["memory", "areas"],
+  processUsage: ["memory", "processes"],
 } as const;

@@ -68,9 +68,48 @@ export async function testMemoryOptimizer({ page, reset, captureDir }) {
   await eventually(async () => assert.equal(await status.innerText(), await t("maintenance.memory.alreadyLean", { available: "7.0 GB" })));
   console.log("PASS an elevated app optimizes without a prompt and a tray run's outcome shows on the page");
 
-  await mount({ memoryPatch: { supported: false } }, false);
+  // macOS: one step through the system's password prompt, its own list names, no area list.
+  await mount({ memoryFailed: undefined, memoryPatch: { platform: "macos", elevated: false } });
+  await card.locator("[data-memory-macos]").waitFor();
+  assert.equal(await page.locator("[data-memory-area]").count(), 0, "Windows areas do not apply on macOS");
+  const meter = await page.locator("[data-memory-meter]").innerText();
+  assert.match(meter, new RegExp(await t("maintenance.memory.macos.lists.standby")));
+  assert.doesNotMatch(meter, new RegExp(await t("maintenance.memory.lists.modified")), "macOS has no modified list");
+  await card.getByText(await t("maintenance.memory.macos.needsAdmin")).waitFor();
+  await card.getByRole("button", { name: await t("maintenance.memory.action") }).click();
+  await eventually(async () => assert.equal(await status.innerText(), optimized));
+  await mount({ memoryPatch: { platform: "macos" }, memoryFailed: ["standbyList"] });
+  await card.getByRole("button", { name: await t("maintenance.memory.action") }).click();
+  await eventually(async () => assert.equal(await status.innerText(), await t("maintenance.memory.macos.failed")));
+  console.log("PASS on macOS memory shows its own lists and purges the file cache through one prompt");
+
+  // Program usage: helpers grouped under their app, sortable, searchable, with the rest folded away.
+  await mount({ memoryFailed: undefined, memoryPatch: {} });
+  const usage = page.locator("[data-process-usage]");
+  const rows = usage.locator("[data-process-list] > li[data-process-group]");
+  await usage.waitFor();
+  await eventually(async () => assert.equal(await rows.count(), 10, "the ten heaviest show first"));
+  assert.equal(await rows.first().getAttribute("data-process-group"), "Google Chrome");
+  await usage.getByRole("radio", { name: await t("maintenance.processes.sort.cpu") }).click();
+  await eventually(async () => assert.equal(await rows.first().getAttribute("data-process-group"), "AgentHarbor"));
+  const chrome = usage.locator('[data-process-group="Google Chrome"] > button');
+  await chrome.click();
+  assert.equal(await chrome.getAttribute("aria-expanded"), "true");
+  await usage.getByText("Google Chrome Helper (Renderer)").waitFor();
+  await usage.getByText("411").waitFor();
+  await usage.getByRole("button", { name: await t("maintenance.processes.showAll", { count: 15 }) }).click();
+  await eventually(async () => assert.equal(await rows.count(), 15));
+  await usage.getByRole("searchbox").fill("renderer");
+  await eventually(async () => assert.equal(await rows.count(), 1, "a helper's name finds its app"));
+  await usage.getByRole("searchbox").fill("520");
+  await eventually(async () => assert.equal(await rows.first().getAttribute("data-process-group"), "Code"));
+  await usage.getByText(await t("maintenance.processes.unreadable", { count: 3 }), { exact: false }).waitFor();
+  console.log("PASS program usage groups helpers, sorts by memory or CPU, searches names and PIDs");
+
+  await mount({ memoryPatch: { supported: false }, processPatch: { supported: false } }, false);
   await page.waitForFunction(() => window.review.memoryCalls !== undefined);
   await page.waitForTimeout(200);
   await eventually(async () => assert.equal(await card.count(), 0));
-  console.log("PASS memory optimization is hidden where it is unsupported");
+  assert.equal(await page.locator("[data-process-usage]").count(), 0);
+  console.log("PASS memory optimization and program usage are hidden where they are unsupported");
 }

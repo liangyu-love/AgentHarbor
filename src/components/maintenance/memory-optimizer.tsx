@@ -48,7 +48,10 @@ interface Result {
   message: string;
 }
 
-/** Releases working sets and standby memory, the way PCL2 and Mem Reduct do. Windows only. */
+/**
+ * Releases working sets and standby memory, the way PCL2 and Mem Reduct do, on Windows.
+ * On macOS the system keeps its own lists; the one step is purging the file cache.
+ */
 export function MemoryOptimizer() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -69,8 +72,11 @@ export function MemoryOptimizer() {
     },
   });
 
+  const mac = status.data?.platform === "macos";
+
   const describe = (outcome: MemoryOptimizeOutcome): Result => {
     const { before, after } = outcome;
+    if (mac && outcome.failed.length > 0) return { tone: "error", message: t(PREFIX + "macos.failed") };
     const released = Math.max(0, before.inUse - after.inUse);
     const freed = Math.max(0, after.free - before.free);
     const available = formatMemory(after.standby + after.free);
@@ -128,7 +134,7 @@ export function MemoryOptimizer() {
         </div>
         <div className="min-w-0">
           <span className="text-[15px] font-semibold tracking-tight">{t(PREFIX + "title")}</span>
-          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t(PREFIX + "description")}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t(PREFIX + (mac ? "macos.description" : "description"))}</p>
         </div>
       </div>
 
@@ -136,13 +142,13 @@ export function MemoryOptimizer() {
       <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
         <div className="flex min-w-0 flex-col">
           <p className="poster-kicker mb-2 text-[10px] text-muted-foreground" aria-hidden>Memory</p>
-          {memory && <MemoryMeter memory={memory} />}
-          <Button onClick={() => optimize.mutate()} disabled={busy || chosen.length === 0} className="mt-4 h-10 w-full">
+          {memory && <MemoryMeter memory={memory} mac={mac} />}
+          <Button onClick={() => optimize.mutate()} disabled={busy || (!mac && chosen.length === 0)} className="mt-4 h-10 w-full">
             {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : !elevated && <ShieldCheck className="mr-1.5 h-4 w-4" />}
             {busy ? t(PREFIX + (elevated ? "running" : "waitingConsent")) : t(PREFIX + "action")}
           </Button>
           <p className="mt-2 text-center text-[11px] leading-relaxed text-muted-foreground">
-            {t(PREFIX + (elevated ? "elevated" : "needsAdmin"))}
+            {t(PREFIX + (elevated ? "elevated" : mac ? "macos.needsAdmin" : "needsAdmin"))}
           </p>
           {result && (
             <div role="status" className={cn(
@@ -159,7 +165,7 @@ export function MemoryOptimizer() {
           )}
         </div>
 
-        <div className="min-w-0">
+        {mac ? <MacRelease /> : <div className="min-w-0">
           <div className="mb-2 flex items-center justify-between gap-3">
             <p className="poster-kicker text-[10px] text-muted-foreground" aria-hidden>Release</p>
             <button type="button" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50 disabled:hover:no-underline"
@@ -186,14 +192,35 @@ export function MemoryOptimizer() {
               </label>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
     </BentoCard>
   );
 }
 
-function MemoryMeter({ memory }: { memory: MemorySnapshot }) {
+/** What purging does on macOS, in place of the Windows area list. */
+function MacRelease() {
   const { t } = useTranslation();
+  return (
+    <div className="min-w-0" data-memory-macos>
+      <p className="poster-kicker mb-2 text-[10px] text-muted-foreground" aria-hidden>Release</p>
+      <ul className="space-y-3">
+        {(["purge", "pressure", "processes"] as const).map(key => (
+          <li key={key} className="rounded-xl bg-muted/35 px-3 py-2.5">
+            <span className="block text-[13px] font-medium">{t(`${PREFIX}macos.notes.${key}.label`)}</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t(`${PREFIX}macos.notes.${key}.hint`)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function MemoryMeter({ memory, mac }: { memory: MemorySnapshot; mac: boolean }) {
+  const { t } = useTranslation();
+  // macOS has no modified list.
+  const segments = mac ? SEGMENTS.filter(segment => segment.key !== "modified") : SEGMENTS;
+  const label = (key: string) => t(mac ? `${PREFIX}macos.lists.${key}` : `${PREFIX}lists.${key}`);
   const used = memory.inUse + memory.modified;
   const percent = memory.total > 0 ? (used / memory.total) * 100 : 0;
   return (
@@ -206,16 +233,16 @@ function MemoryMeter({ memory }: { memory: MemorySnapshot }) {
         {t(PREFIX + "usedOfTotal", { used: formatMemory(used), total: formatMemory(memory.total) })}
       </p>
       <div className="mt-4 flex h-3 gap-px overflow-hidden rounded-full bg-muted-foreground/15" aria-hidden>
-        {SEGMENTS.map(({ key, tone }) => (
+        {segments.map(({ key, tone }) => (
           <div key={key} className={cn("h-full transition-[width] duration-700 ease-out motion-reduce:transition-none", tone)}
             style={{ width: `${memory.total > 0 ? (memory[key] / memory.total) * 100 : 0}%` }} />
         ))}
       </div>
       <dl className="mt-4 grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2 lg:grid-cols-1">
-        {SEGMENTS.map(({ key, tone }) => (
+        {segments.map(({ key, tone }) => (
           <div key={key} className="flex items-center gap-2">
             <span className={cn("h-2 w-2 shrink-0 rounded-full", tone)} aria-hidden />
-            <dt className="text-muted-foreground">{t(`${PREFIX}lists.${key}`)}</dt>
+            <dt className="text-muted-foreground">{label(key)}</dt>
             <dd className="ml-auto font-medium tabular-nums">{formatMemory(memory[key])}</dd>
           </div>
         ))}

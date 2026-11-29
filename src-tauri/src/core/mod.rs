@@ -54,6 +54,7 @@ pub mod routing_runtime;
 pub(crate) mod secret_file;
 pub mod skills;
 pub mod storage;
+pub mod process_usage;
 pub mod system_memory;
 pub mod targets;
 pub mod terminal_proxy;

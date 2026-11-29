@@ -3144,7 +3144,51 @@
         "busy": "上一次内存优化还没结束。",
         "noAreas": "请至少选择一项要释放的内容。",
         "unsupported": "内存优化仅支持 Windows。"
+      },
+      "macos": {
+        "description": "macOS 会自己管理内存，这里显示系统当前的内存分布；需要时可以清理文件缓存，把它交还为空闲内存。",
+        "needsAdmin": "清理文件缓存需要管理员密码，每次都会弹出系统的授权窗口。",
+        "failed": "清理文件缓存没有成功，内存未变动。",
+        "lists": {
+          "inUse": "已使用",
+          "standby": "文件缓存",
+          "free": "空闲"
+        },
+        "notes": {
+          "purge": {
+            "label": "清理文件缓存",
+            "hint": "执行系统自带的 purge，丢掉最近读过的文件缓存。之后打开这些文件会重新从磁盘读取，可能稍慢。"
+          },
+          "pressure": {
+            "label": "什么时候值得清理",
+            "hint": "文件缓存在内存紧张时系统会自动让出，一般不必手动清理。适合在跑大型任务前腾出空闲内存。"
+          },
+          "processes": {
+            "label": "真正占内存的是程序",
+            "hint": "想降低“已使用”，请在下方程序占用里找到占用大的程序并关闭它。"
+          }
+        }
       }
+    },
+    "processes": {
+      "title": "程序占用",
+      "summary": "{{programs}} 个程序，共占 {{memory}} 内存，CPU {{cpu}}",
+      "sortLabel": "排序方式",
+      "sort": {
+        "memory": "按内存",
+        "cpu": "按 CPU"
+      },
+      "search": "搜索程序名或 PID",
+      "columns": {
+        "program": "程序",
+        "memory": "内存"
+      },
+      "count": "{{count}} 个进程",
+      "empty": "没有匹配的程序。",
+      "cpuNote": "CPU 以单个核心为 100%，每 3 秒刷新",
+      "unreadable": "{{count}} 个系统进程没有权限读取",
+      "showAll": "显示全部 {{count}} 个",
+      "showLess": "收起"
     }
   },
   "settings": {

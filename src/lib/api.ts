@@ -13,6 +13,7 @@ import type {
   MemoryArea,
   MemoryOptimizeOutcome,
   MemoryStatus,
+  ProcessUsage,
   TerminalProxyProbe,
   UpdateInstallabilityPayload,
   DiagnosePayload,
@@ -591,6 +592,7 @@ export const api = {
     areas: () => invoke<MemoryArea[]>("get_memory_areas"),
     setAreas: (areas: MemoryArea[]) => invoke<MemoryArea[]>("set_memory_areas", { areas }),
     optimize: (areas: MemoryArea[]) => invoke<MemoryOptimizeOutcome>("optimize_memory", { areas }),
+    processes: () => invoke<ProcessUsage>("get_process_usage"),
     /** Runs the tray started; the page shows their outcome too. */
     onOptimized: async (callback: (outcome: MemoryOptimizeOutcome) => void): Promise<() => void> => {
       const { listen } = await import("@tauri-apps/api/event");

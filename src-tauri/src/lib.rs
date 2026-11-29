@@ -389,6 +389,7 @@ pub fn run() {
             commands::system::open_path,
             commands::system::get_system_info,
             commands::memory::get_memory_status,
+            commands::memory::get_process_usage,
             commands::memory::get_memory_areas,
             commands::memory::set_memory_areas,
             commands::memory::optimize_memory,

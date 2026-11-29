@@ -75,6 +75,7 @@ dependencies = [
  "image",
  "json5",
  "jsonc-parser",
+ "libc",
  "log",
  "md-5",
  "objc2",

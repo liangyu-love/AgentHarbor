@@ -11,6 +11,12 @@ pub async fn get_memory_status() -> Result<MemoryStatus, String> {
     super::blocking(|| Ok(system_memory::status())).await
 }
 
+/// What each program is using now, for the maintenance page.
+#[tauri::command]
+pub async fn get_process_usage() -> Result<crate::core::process_usage::ProcessUsage, String> {
+    super::blocking(|| Ok(crate::core::process_usage::sample())).await
+}
+
 #[tauri::command]
 pub async fn get_memory_areas(app: AppHandle) -> Result<Vec<MemoryArea>, String> {
     super::with_repo(app, |repo| Ok(repo.memory_areas())).await

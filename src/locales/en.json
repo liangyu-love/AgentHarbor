@@ -3144,7 +3144,53 @@
         "busy": "The previous memory optimization is still running.",
         "noAreas": "Choose at least one thing to release.",
         "unsupported": "Memory optimization is only available on Windows."
+      },
+      "macos": {
+        "description": "macOS manages memory itself; this shows how it is split right now, and can clear the file cache to hand it back as free memory.",
+        "needsAdmin": "Clearing the file cache needs an administrator password: macOS asks each time.",
+        "failed": "Clearing the file cache did not finish; memory is unchanged.",
+        "lists": {
+          "inUse": "Used",
+          "standby": "Cached files",
+          "free": "Free"
+        },
+        "notes": {
+          "purge": {
+            "label": "Clear the file cache",
+            "hint": "Runs the system's purge, dropping recently read files from memory. Opening them again reads from disk, which may be slower."
+          },
+          "pressure": {
+            "label": "When it helps",
+            "hint": "macOS gives the file cache up on its own when memory runs short, so this is rarely needed. Use it to free memory before a large job."
+          },
+          "processes": {
+            "label": "Programs hold the memory",
+            "hint": "To lower Used, find the heavy programs under Program Usage below and quit them."
+          }
+        }
       }
+    },
+    "processes": {
+      "title": "Program Usage",
+      "summary": "{{programs}} programs using {{memory}} of memory, CPU {{cpu}}",
+      "sortLabel": "Sort by",
+      "sort": {
+        "memory": "Memory",
+        "cpu": "CPU"
+      },
+      "search": "Search programs or PID",
+      "columns": {
+        "program": "Program",
+        "memory": "Memory"
+      },
+      "count_one": "{{count}} process",
+      "count_other": "{{count}} processes",
+      "empty": "No programs match.",
+      "cpuNote": "CPU: one core is 100%, refreshed every 3 seconds",
+      "unreadable_one": "{{count}} system process cannot be read",
+      "unreadable_other": "{{count}} system processes cannot be read",
+      "showAll": "Show all {{count}}",
+      "showLess": "Show less"
     }
   },
   "settings": {

@@ -25,6 +25,15 @@ const currentDir = path.join(root, ".visual-current");
 // A state is a fixture mode plus optional interactions, so refactors are also checked
 // on views that only appear after user input.
 const PAGES = [
+  { name: "memory", mode: "memory" },
+  { name: "memory-macos", mode: "memory", async act(page) {
+    await page.evaluate(() => { window.review.memoryPatch = { platform: "macos" }; window.review.mount("memory"); });
+    await page.waitForTimeout(600);
+  } },
+  { name: "memory-processes", mode: "memory", async act(page) {
+    await page.locator('[data-process-group="Google Chrome"] > button').click();
+    await page.locator("[data-process-usage]").scrollIntoViewIfNeeded();
+  } },
   { name: "image", mode: "image" },
   { name: "image-jobs", mode: "image", async act(page) {
     await page.locator('textarea[placeholder^="描述画面主体"]').fill("Snapshot canvas");

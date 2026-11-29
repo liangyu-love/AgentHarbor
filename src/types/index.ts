@@ -80,9 +80,35 @@ export interface MemorySnapshot {
 
 export interface MemoryStatus {
   supported: boolean;
+  /** Windows releases chosen areas; macOS has one step, purging the file cache. */
+  platform: "windows" | "macos" | string;
   /** AgentHarbor runs as administrator: optimizing shows no consent prompt. */
   elevated: boolean;
   memory: MemorySnapshot | null;
+}
+
+export interface ProcessEntry {
+  pid: number;
+  name: string;
+  /** Physical footprint on macOS, private working set on Windows. */
+  memory: number;
+  /** Percent of one core since the last sample; can exceed 100. */
+  cpu: number;
+}
+
+export interface ProcessGroup {
+  name: string;
+  memory: number;
+  cpu: number;
+  processes: ProcessEntry[];
+}
+
+export interface ProcessUsage {
+  supported: boolean;
+  groups: ProcessGroup[];
+  /** Processes this user may not read. */
+  unreadable: number;
+  cores: number;
 }
 
 export interface MemoryOptimizeOutcome {

@@ -2,6 +2,10 @@
 //! flushing or purging the modified and standby lists, the way PCL2 and
 //! Mem Reduct do. Each step needs an administrator token, so an app that is not
 //! elevated runs one elevated copy of itself per optimization (see [`ARG`]).
+//!
+//! On macOS the system manages its own lists and offers one lever, `purge`,
+//! which drops the file cache. It needs an administrator password, asked
+//! through the system's own prompt; the chosen areas do not apply there.
 use serde::{Deserialize, Serialize};
 
 /// Starts the elevated copy: `--optimize-memory <area mask> <result file>`.
@@ -109,6 +113,8 @@ impl MemorySnapshot {
 #[serde(rename_all = "camelCase")]
 pub struct MemoryStatus {
     pub supported: bool,
+    /// `windows` or `macos`: what the lists mean and whether areas apply.
+    pub platform: &'static str,
     /// The app holds an administrator token: optimizing asks nothing.
     pub elevated: bool,
     pub memory: Option<MemorySnapshot>,
@@ -125,7 +131,8 @@ pub struct MemoryOptimizeOutcome {
 
 pub fn status() -> MemoryStatus {
     MemoryStatus {
-        supported: cfg!(windows),
+        supported: cfg!(any(windows, target_os = "macos")),
+        platform: std::env::consts::OS,
         elevated: imp::is_elevated(),
         memory: imp::snapshot(),
     }
@@ -137,7 +144,8 @@ static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 /// Blocks until Windows' consent prompt is answered and the steps are done.
 pub fn optimize(areas: &[MemoryArea]) -> Result<MemoryOptimizeOutcome, String> {
     use std::sync::atomic::Ordering;
-    if areas.is_empty() {
+    // macOS has one step, whatever was chosen.
+    if areas.is_empty() && cfg!(windows) {
         return Err("maintenance.memory.errors.noAreas".into());
     }
     if RUNNING.swap(true, Ordering::AcqRel) {
@@ -539,7 +547,111 @@ mod imp {
     }
 }
 
-#[cfg(not(windows))]
+/// macOS: the system's memory split as Activity Monitor draws it, and `purge`.
+#[cfg(target_os = "macos")]
+mod imp {
+    use super::*;
+    use std::process::Command;
+
+    const PURGE: &str = "/usr/sbin/purge";
+
+    pub fn is_elevated() -> bool {
+        unsafe { libc::geteuid() == 0 }
+    }
+
+    /// Page counts from the kernel, in pages of `page` bytes.
+    #[derive(Clone, Copy, Debug, Default)]
+    pub(super) struct Pages {
+        pub wired: u64,
+        pub internal: u64,
+        pub purgeable: u64,
+        pub external: u64,
+        pub compressed: u64,
+    }
+
+    /// In use is app memory (anonymous, less what may be purged), wired and
+    /// compressed; standby is the file cache, which `purge` drops; the rest is free.
+    /// macOS has no modified list.
+    pub(super) fn split(total: u64, page: u64, pages: Pages) -> MemorySnapshot {
+        let in_use = ((pages.internal.saturating_sub(pages.purgeable) + pages.wired + pages.compressed) * page).min(total);
+        let standby = ((pages.external + pages.purgeable) * page).min(total - in_use);
+        MemorySnapshot { total, in_use, modified: 0, standby, free: total - in_use - standby }
+    }
+
+    // libc points at the mach2 crate for these, which would be one more dependency for two calls.
+    #[allow(deprecated)]
+    pub fn snapshot() -> Option<MemorySnapshot> {
+        let mut total: u64 = 0;
+        let mut size = std::mem::size_of::<u64>();
+        let read = unsafe {
+            libc::sysctlbyname(c"hw.memsize".as_ptr(), (&mut total as *mut u64).cast(), &mut size, std::ptr::null_mut(), 0)
+        };
+        if read != 0 || total == 0 {
+            return None;
+        }
+        let mut stats: libc::vm_statistics64 = unsafe { std::mem::zeroed() };
+        let mut count = (std::mem::size_of::<libc::vm_statistics64>() / std::mem::size_of::<libc::integer_t>()) as libc::mach_msg_type_number_t;
+        let status = unsafe {
+            libc::host_statistics64(libc::mach_host_self(), libc::HOST_VM_INFO64, (&mut stats as *mut libc::vm_statistics64).cast(), &mut count)
+        };
+        let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+        if status != libc::KERN_SUCCESS || page <= 0 {
+            return None;
+        }
+        Some(split(total, page as u64, Pages {
+            wired: stats.wire_count.into(),
+            internal: stats.internal_page_count.into(),
+            purgeable: stats.purgeable_count.into(),
+            external: stats.external_page_count.into(),
+            compressed: stats.compressor_page_count.into(),
+        }))
+    }
+
+    fn outcome(before: MemorySnapshot, ran: bool) -> Option<MemoryOptimizeOutcome> {
+        Some(MemoryOptimizeOutcome {
+            before,
+            after: snapshot()?,
+            failed: if ran { Vec::new() } else { vec![MemoryArea::StandbyList] },
+        })
+    }
+
+    pub fn optimize_here(_areas: &[MemoryArea]) -> Option<MemoryOptimizeOutcome> {
+        let before = snapshot()?;
+        let ran = Command::new(PURGE).status().is_ok_and(|status| status.success());
+        outcome(before, ran)
+    }
+
+    /// Runs `purge` through the system's administrator prompt.
+    pub fn optimize_elevated(_areas: &[MemoryArea]) -> Result<MemoryOptimizeOutcome, String> {
+        let before = snapshot().ok_or("maintenance.memory.errors.failed")?;
+        let prompt = if crate::commands::system::ui_language_is_english() {
+            "AgentHarbor wants to clear the file cache to free memory."
+        } else {
+            "AgentHarbor 需要清理文件缓存以释放内存。"
+        };
+        let script = format!("do shell script \"{PURGE}\" with prompt \"{prompt}\" with administrator privileges");
+        let output = Command::new("/usr/bin/osascript")
+            .args(["-e", &script])
+            .output()
+            .map_err(|_| "maintenance.memory.errors.elevate".to_owned())?;
+        if !output.status.success() {
+            // -128 is the prompt's Cancel button.
+            return Err(if String::from_utf8_lossy(&output.stderr).contains("-128") {
+                "maintenance.memory.errors.cancelled"
+            } else {
+                "maintenance.memory.errors.elevate"
+            }
+            .into());
+        }
+        outcome(before, true).ok_or_else(|| "maintenance.memory.errors.failed".into())
+    }
+
+    pub fn child(_mask: u32, _result: &std::path::Path) -> i32 {
+        2
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 mod imp {
     use super::*;
 
@@ -633,7 +745,24 @@ mod tests {
         );
     }
 
-    #[cfg(windows)]
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_pages_split_like_activity_monitor_and_always_add_up() {
+        use super::imp::{split, Pages};
+        let page = 16384;
+        let pages = Pages { wired: 100, internal: 400, purgeable: 50, external: 200, compressed: 30 };
+        let memory = split(1_000 * page, page, pages);
+        assert_eq!(memory.in_use, (350 + 100 + 30) * page);
+        assert_eq!(memory.standby, 250 * page);
+        assert_eq!(memory.modified, 0);
+        assert_eq!(memory.free, 270 * page);
+        // Counts that overshoot the total (they are read at slightly different moments) still fit.
+        let full = split(100 * page, page, pages);
+        assert_eq!(full.in_use + full.standby + full.free, full.total);
+        assert_eq!(full.free, 0);
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn a_snapshot_splits_all_physical_memory_into_its_lists() {
         let memory = status().memory.expect("memory status");

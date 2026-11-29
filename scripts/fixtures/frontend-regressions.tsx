@@ -35,6 +35,7 @@ import { ClientConfigs } from "@/components/newapi/client-configs";
 import { TerminalProxySettings } from "@/components/settings/terminal-proxy-settings";
 import { AutostartSetting } from "@/components/settings/autostart-setting";
 import { MemoryOptimizer } from "@/components/maintenance/memory-optimizer";
+import { ProcessUsage } from "@/components/maintenance/process-usage";
 import { MaintenancePage } from "@/components/maintenance/maintenance-page";
 import { SettingsPage } from "@/components/settings/settings-page";
 import { CustomBackgroundProvider } from "@/hooks/use-custom-background";
@@ -1420,7 +1421,7 @@ function mount(mode: FixtureMode) {
     const gib = 1024 ** 3;
     const snapshot = (patch = {}) => ({ total: 16 * gib, inUse: 9 * gib, modified: gib / 4, standby: 5 * gib, free: 1.75 * gib, ...patch });
     controls.review.memoryCalls = { optimize: [], areas: [] };
-    controls.review.memoryStatus = { supported: true, elevated: false, memory: snapshot(), ...controls.review.memoryPatch };
+    controls.review.memoryStatus = { supported: true, platform: "windows", elevated: false, memory: snapshot(), ...controls.review.memoryPatch };
     controls.review.memoryAreas = ["workingSets", "systemFileCache", "modifiedFileCache", "lowPriorityStandbyList", "registryCache", "combinePages"];
     api.memory.status = async () => structuredClone(controls.review.memoryStatus);
     api.memory.areas = async () => structuredClone(controls.review.memoryAreas);
@@ -1435,6 +1436,20 @@ function mount(mode: FixtureMode) {
       if (controls.review.memoryFailure) throw controls.review.memoryFailure;
       return { before: snapshot(), after: snapshot({ inUse: 7 * gib, standby: 3 * gib, free: 5.75 * gib }), failed: controls.review.memoryFailed ?? [] };
     };
+    const mib = 1024 ** 2;
+    const proc = (pid: number, name: string, memory: number, cpu: number) => ({ pid, name, memory: memory * mib, cpu });
+    controls.review.processUsage = {
+      supported: true, unreadable: 3, cores: 8,
+      groups: [
+        { name: "Google Chrome", memory: 2300 * mib, cpu: 12.5, processes: [proc(410, "Google Chrome", 900, 4), proc(411, "Google Chrome Helper (Renderer)", 800, 6.5), proc(412, "Google Chrome Helper (GPU)", 600, 2)] },
+        { name: "Code", memory: 1200 * mib, cpu: 3.2, processes: [proc(520, "Code", 1200, 3.2)] },
+        { name: "AgentHarbor", memory: 180 * mib, cpu: 48.7, processes: [proc(630, "AgentHarbor", 180, 48.7)] },
+        ...Array.from({ length: 12 }, (_, index) => ({ name: `tool-${index + 1}`, memory: (60 - index) * mib, cpu: 0, processes: [proc(700 + index, `tool-${index + 1}`, 60 - index, 0)] })),
+      ],
+      ...controls.review.processPatch,
+    };
+    controls.review.processCalls = 0;
+    api.memory.processes = async () => { controls.review.processCalls += 1; return structuredClone(controls.review.processUsage); };
     api.memory.onOptimized = async callback => {
       controls.review.emitMemoryOptimized = (outcome: unknown) => callback(outcome as any);
       return () => { delete controls.review.emitMemoryOptimized; };
@@ -1701,7 +1716,7 @@ function mount(mode: FixtureMode) {
       {mode === "sidebar" ? <SidebarFixture /> : mode === "routing-cache" ? <RoutingCacheFixture /> : mode === "desktop-updater" ? <DesktopUpdaterFixture /> : mode === "desktop-exit" ? <ClaudeDesktopRouterExitDialog /> : mode.startsWith("recovery-") ? <RecoveryFixture thread={threads[0] as ThreadSummary} /> :
         mode === "skills" ? <SkillsPage /> : mode === "terminal-proxy" ? <div className="mx-auto max-w-xl rounded-xl bg-card shadow-sm"><TerminalProxyFixture /></div> :
         mode === "autostart" ? <div className="mx-auto max-w-xl rounded-xl bg-card shadow-sm"><AutostartSetting /></div> :
-        mode === "memory" ? <div className="mx-auto grid max-w-3xl gap-4 sm:grid-cols-2"><MemoryOptimizer /></div> :
+        mode === "memory" ? <div className="mx-auto grid max-w-3xl gap-4 sm:grid-cols-2"><MemoryOptimizer /><ProcessUsage /></div> :
         mode === "maintenance" ? <MaintenancePage /> :
         mode === "settings" ? <AppAvatarProvider><CustomBackgroundProvider><SettingsPage theme="light" onThemeChange={noop} accent={"default" as any} setAccent={noop} language="zh" setLanguage={noop}
           refreshInterval="5m" setRefreshInterval={noop} onCheckUpdate={async () => "up-to-date"} /></CustomBackgroundProvider></AppAvatarProvider> :

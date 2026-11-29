@@ -173,8 +173,8 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         menu = menu.item(autostart);
     }
     menu = menu.item(&check_update).item(&open_data);
-    // Releasing memory needs Windows' memory lists; elsewhere the menu has no item.
-    if cfg!(windows) {
+    // Releasing memory works on Windows and macOS; elsewhere the menu has no item.
+    if cfg!(any(windows, target_os = "macos")) {
         menu = menu.item(&MenuItem::with_id(app, OPTIMIZE_MEMORY_ID, pick("优化内存", "Optimize memory"), true, None::<&str>)?);
     }
     let menu = menu.separator().item(&quit).build()?;
