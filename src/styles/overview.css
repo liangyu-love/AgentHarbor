@@ -86,7 +86,7 @@
 .dark .dash-orbit-core {
   background: linear-gradient(160deg, hsl(232 18% 15% / 0.96), hsl(234 22% 9% / 0.95));
 }
-.dash-orbit-ring { transform-origin: 160px 160px; animation: route-spin 60s linear infinite; }
+.dash-orbit-ring { transform-origin: 50% 50%; animation: route-spin 60s linear infinite; }
 .dash-orbit[data-live] .dash-orbit-ring { animation-duration: 24s; }
 
 .overview-error { display: grid; gap: 0.3rem; padding: 1rem 1.15rem; border: 1px solid hsl(var(--destructive) / 0.3); border-radius: 1rem; background: hsl(var(--destructive) / 0.05); color: hsl(var(--destructive)); font-size: 0.78rem; }

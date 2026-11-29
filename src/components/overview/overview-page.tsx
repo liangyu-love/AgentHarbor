@@ -63,6 +63,19 @@ function OrbitHub({ links, running, onOpen }: { links: Record<Client, Link>; run
       aria-label={t("workspace.orbitLabel")} title={t("workspace.manageConnection")}
       className="dash-orbit group relative mx-auto aspect-square w-full max-w-[372px] rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <span aria-hidden className="dash-orbit-aura" />
+      {/* The turning rings are HTML layers of their own: the compositor rotates them
+          without repainting the whole picture every frame, which used to stall scrolling. */}
+      <span aria-hidden className="orbit-text-spin absolute inset-0">
+        <svg viewBox="0 0 320 320" className="h-full w-full overflow-visible">
+          <defs><path id={`${id}-ring`} d="M160,160 m-164,0 a164,164 0 1,1 328,0 a164,164 0 1,1 -328,0" /></defs>
+          <text className="orbit-text"><textPath href={`#${id}-ring`}>AGENTHARBOR · LOCAL ROUTER · CODEX · CLAUDE · OPENCODE · PI · HARNESS · GROK · CURSOR ·</textPath></text>
+        </svg>
+      </span>
+      <span aria-hidden className="dash-orbit-ring absolute inset-0">
+        <svg viewBox="0 0 320 320" className="h-full w-full overflow-visible">
+          <circle cx="160" cy="160" r={ORBIT} fill="none" className="stroke-primary/30 dark:stroke-primary/35" strokeWidth="1.2" strokeDasharray="3 7" />
+        </svg>
+      </span>
       <svg viewBox="0 0 320 320" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
         <defs>
           {/* User space: an object bounding box is empty for vertical lines. */}
@@ -75,13 +88,8 @@ function OrbitHub({ links, running, onOpen }: { links: Record<Client, Link>; run
             <stop offset="65%" stopColor="hsl(262 84% 62%)" stopOpacity={live ? "0.1" : "0.04"} />
             <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0" />
           </radialGradient>
-          <path id={`${id}-ring`} d="M160,160 m-164,0 a164,164 0 1,1 328,0 a164,164 0 1,1 -328,0" />
         </defs>
         <circle cx="160" cy="160" r="136" fill={`url(#${id}-glow)`} />
-        <g className="orbit-text-spin">
-          <text className="orbit-text"><textPath href={`#${id}-ring`}>AGENTHARBOR · LOCAL ROUTER · CODEX · CLAUDE · OPENCODE · PI · HARNESS · GROK · CURSOR ·</textPath></text>
-        </g>
-        <circle cx="160" cy="160" r={ORBIT} fill="none" className="dash-orbit-ring stroke-primary/30 dark:stroke-primary/35" strokeWidth="1.2" strokeDasharray="3 7" />
         <circle cx="160" cy="160" r={ORBIT - 42} fill="none" className="stroke-muted-foreground/20" strokeDasharray="1.5 6" />
         {CLIENTS.map((client, index) => {
           const point = orbitPoint(index);

@@ -299,11 +299,27 @@ textarea,
   );
 }
 
-/* Pause decorative/infinite animations on kept-alive inactive routes to save GPU/battery. */
+/* Pause decorative/infinite animations on kept-alive inactive routes, everywhere
+   while the window is hidden in the tray, and while a page scrolls, so scrolling
+   gets every frame. */
 [data-page-inactive] *,
 [data-page-inactive] *::before,
-[data-page-inactive] *::after {
+[data-page-inactive] *::after,
+html[data-app-hidden] *,
+html[data-app-hidden] *::before,
+html[data-app-hidden] *::after,
+html[data-scrolling] *,
+html[data-scrolling] *::before,
+html[data-scrolling] *::after {
   animation-play-state: paused !important;
+}
+
+/* Over a plain background a card's frosted glass shows nothing yet is recomputed
+   on every scrolled frame; keep it where something moves behind it (wallpaper,
+   sticky bars, dialogs). */
+html:not([data-has-custom-bg="true"]) [data-page-scroll-container] [class*="backdrop-blur"]:not(.sticky) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

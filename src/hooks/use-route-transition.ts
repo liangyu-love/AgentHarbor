@@ -4,6 +4,8 @@ type RouteStage = "active" | "exiting" | "idle";
 
 interface UseRouteTransitionOptions {
   durationMs?: number;
+  /** Pages kept mounted, the current one included; older ones unmount and their data stays in the query cache. */
+  keep?: number;
 }
 
 export function useRouteTransition<T extends string>(
@@ -11,19 +13,21 @@ export function useRouteTransition<T extends string>(
   options?: UseRouteTransitionOptions,
 ) {
   const durationMs = options?.durationMs ?? 240;
+  // Never fewer than two: the page fading out stays until its exit ends.
+  const keep = Math.max(2, options?.keep ?? 3);
   const previousRouteRef = useRef(route);
+  // Most recent first.
   const [mountedRoutes, setMountedRoutes] = useState<T[]>([route]);
   const [exitingRoute, setExitingRoute] = useState<T | null>(null);
 
   useEffect(() => {
-    setMountedRoutes((prev) => (prev.includes(route) ? prev : [...prev, route]));
-  }, [route]);
+    setMountedRoutes((prev) => [route, ...prev.filter((candidate) => candidate !== route)].slice(0, keep));
+  }, [keep, route]);
 
   useEffect(() => {
     const previous = previousRouteRef.current;
     if (previous === route) return;
 
-    setMountedRoutes((prev) => (prev.includes(previous) ? prev : [...prev, previous]));
     setExitingRoute(previous);
     previousRouteRef.current = route;
 

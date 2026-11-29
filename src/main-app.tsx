@@ -150,6 +150,32 @@ function MainApp() {
     return () => { i18n.off("languageChanged", sync); };
   }, [i18n]);
 
+  // While a page scrolls, decorative animations pause so WebKit can spend every frame
+  // on the scroll; they resume a moment after it stops.
+  useEffect(() => {
+    let timer: number | undefined;
+    const root = document.documentElement;
+    const onScroll = () => {
+      if (!root.hasAttribute("data-scrolling")) root.setAttribute("data-scrolling", "");
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => root.removeAttribute("data-scrolling"), 160);
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("scroll", onScroll, { capture: true });
+      window.clearTimeout(timer);
+      root.removeAttribute("data-scrolling");
+    };
+  }, []);
+
+  // A window hidden in the tray still runs its page: pause every animation until it shows again.
+  useEffect(() => {
+    const sync = () => document.documentElement.toggleAttribute("data-app-hidden", document.visibilityState === "hidden");
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+
   // Global Cmd/Ctrl+K (Spotlight) and Cmd/Ctrl+1..9 / Cmd/Ctrl+, (quick route switch)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
