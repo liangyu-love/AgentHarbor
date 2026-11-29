@@ -122,16 +122,12 @@
 .route-surface {
   background-image:
     radial-gradient(58% 90% at 6% -12%, hsl(var(--primary) / 0.22), transparent 60%),
-    radial-gradient(46% 80% at 94% 112%, hsl(262 84% 62% / 0.11), transparent 62%),
-    radial-gradient(hsl(var(--foreground) / 0.065) 1px, transparent 1px);
-  background-size: auto, auto, 20px 20px;
+    radial-gradient(46% 80% at 94% 112%, hsl(262 84% 62% / 0.11), transparent 62%);
 }
 .dark .route-surface {
   background-image:
     radial-gradient(58% 95% at 6% -12%, hsl(var(--primary) / 0.3), transparent 60%),
-    radial-gradient(48% 85% at 94% 112%, hsl(266 86% 62% / 0.17), transparent 60%),
-    radial-gradient(hsl(var(--foreground) / 0.065) 1px, transparent 1px);
-  background-size: auto, auto, 20px 20px;
+    radial-gradient(48% 85% at 94% 112%, hsl(266 86% 62% / 0.17), transparent 60%);
 }
 .route-flow { stroke-dasharray: 5 11; animation: route-flow 1.1s linear infinite; }
 .route-flow-slow { stroke-dasharray: 2 9; animation: route-flow 2.4s linear infinite; }

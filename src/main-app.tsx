@@ -300,6 +300,10 @@ function MainApp() {
     >
       <CustomBackgroundLayer />
       {DRAG_REGION_HEIGHT > 0 && (
+        // The margin above the content panel, across the whole window.
+        <div className="fixed inset-x-0 top-0 z-[59] h-[18px]" data-tauri-drag-region />
+      )}
+      {DRAG_REGION_HEIGHT > 0 && (
         <div
           className="fixed left-0 top-0 z-[60]"
           data-tauri-drag-region

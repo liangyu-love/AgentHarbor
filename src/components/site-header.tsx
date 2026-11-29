@@ -73,7 +73,8 @@ export function SiteHeader({
 
   return (
     <header
-      data-tauri-drag-region={isMac ? "" : undefined}
+      // "deep": the title and empty stretches drag the window too; buttons and the search stay clickable.
+      data-tauri-drag-region={isMac ? "deep" : undefined}
       className={cn(
         "flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4 transition-colors",
         hasCustomBackground

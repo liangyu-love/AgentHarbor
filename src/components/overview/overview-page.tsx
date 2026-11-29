@@ -220,8 +220,17 @@ export function OverviewPage({ onNavigate, onOpenProxySettings }: {
   // Collapsed until the user opens it; the choice is remembered.
   const dataMap = useFold("overview-data-map", false);
   const dataMapRef = useRef<HTMLDivElement>(null);
+  // Once folded away the list leaves layout altogether: WebKit (the macOS app) counts a
+  // clipped 0fr row's content toward the page's scroll height, leaving blank space below.
+  const [dataMapGone, setDataMapGone] = useState(!dataMap.open);
   useEffect(() => {
     dataMapRef.current?.toggleAttribute("inert", !dataMap.open);
+    if (dataMap.open) {
+      setDataMapGone(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setDataMapGone(true), 360);
+    return () => window.clearTimeout(timer);
   }, [dataMap.open]);
 
   const snapshot = useQuery({ queryKey: queryKeys.runtimeStateDisplay, queryFn: () => api.loadSnapshot(true) });
@@ -562,7 +571,7 @@ export function OverviewPage({ onNavigate, onOpenProxySettings }: {
           </div>
         </div>
         <div id="overview-data-map" ref={dataMapRef} className="overview-fold">
-        <div className="overview-fold-inner">
+        <div className="overview-fold-inner" hidden={dataMapGone}>
         <ul className="data-map" aria-label={t("workspace.dataLocations")}>
           {dataLocations.map((location) => (
             <li key={location.key} className="data-row" data-location={location.key}>
