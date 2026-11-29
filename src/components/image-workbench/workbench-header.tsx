@@ -8,7 +8,7 @@ export function WorkbenchHeader({ gallery }: { gallery: ImageGallery }) {
   const { t } = useTranslation();
   return (
   <PageHero kicker="Ink Studio" icon={<Brush />} title={t("image.studio.header.title")} titleClassName="font-serif tracking-wider"
-    className="ink-paper-bg" description={<span className="font-serif">GPT Image 2 / 2.5 · {t("image.promptSentToProvider")}</span>}
+    className="ink-paper-bg ink-hero" description={<span className="font-serif">GPT Image 2 / 2.5 · {t("image.promptSentToProvider")}</span>}
     actions={<>
         <Button
           type="button"

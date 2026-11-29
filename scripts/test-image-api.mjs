@@ -48,7 +48,8 @@ export async function testImageApi({ page, reset, captureDir }) {
   await reset("image");
   await page.waitForFunction(() => document.querySelector('[role="combobox"][aria-label="图像供应商"]')?.textContent.includes("Provider studio"));
   assert.equal(await model.inputValue(), "gpt-image-2.5-flare");
-  assert.equal((await size.textContent()).trim(), "3:2 横卷 (1536x1024)");
+  // The trigger shows the ratio name, then the pixel size in smaller type.
+  assert.equal((await size.textContent()).trim(), "3:2 横卷1536×1024");
   console.log("PASS the image provider choice and its parameters survive a reload");
 
   // A saved setup starts folded to its summary; size and quality stay in the dock.

@@ -54,6 +54,10 @@
 }
 
 /* 宣纸古韵背景纹理 (Xuan Paper Ink Tone) */
+/* The page header wears the studio's cinnabar instead of the app blue. */
+.ink-hero { --primary: 1 53% 47%; --ring: 1 53% 47%; }
+.dark .ink-hero { --primary: 0 62% 58%; --ring: 0 62% 58%; }
+
 .ink-paper-bg {
   background-color: #faf8f5;
   background-image: 

@@ -153,7 +153,13 @@ export function GenerationForm({
           </div>
           <Select value={connection.size} onValueChange={connection.setSize}>
             <SelectTrigger className="ink-select-trigger !h-9 !w-auto min-w-0 max-w-[13rem] flex-1 basis-36" aria-label={t("image.studio.form.size")}>
-              <SelectValue />
+              {/* The ratio name always shows; the pixel size gives way first when the dock is narrow. */}
+              <SelectValue>
+                <span className="flex min-w-0 items-baseline gap-1.5">
+                  <span className="shrink-0">{SIZES.find(item => item.value === connection.size)?.label ?? connection.size}</span>
+                  <span className="truncate text-[11px] tabular-nums text-muted-foreground">{connection.size.replace("x", "×")}</span>
+                </span>
+              </SelectValue>
             </SelectTrigger>
             <SelectContent className="ink-select-content" position="popper" side="top">
               {SIZES.map(item => (

@@ -152,9 +152,13 @@ html[data-has-custom-bg="true"] .group\/sidebar-wrapper { background-color: tran
 .dark .harbor-well { background: hsl(var(--muted) / 0.38); }
 
 /* Agent channels: a tile per agent that filters the page and tallies it. */
-.agent-channels { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.6rem, 1fr)); gap: 0.45rem; }
+.agent-channels { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.agent-channels > .agent-channel { flex: 1 1 9.25rem; }
+.agent-channels > .agent-channel-compact { flex: 0 0 auto; gap: 0.45rem; padding-right: 0.85rem; }
 @media (max-width: 639px) {
-  .agent-channels { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 8.5rem; overflow-x: auto; margin: -0.25rem; padding: 0.25rem; scrollbar-width: none; }
+  .agent-channels { flex-wrap: nowrap; overflow-x: auto; margin: -0.25rem; padding: 0.25rem; scrollbar-width: none; }
+  .agent-channels > .agent-channel { flex: 0 0 8.5rem; }
+  .agent-channels > .agent-channel-compact { flex: 0 0 auto; }
   .agent-channels::-webkit-scrollbar { display: none; }
 }
 .agent-channel { display: flex; min-width: 0; align-items: center; gap: 0.65rem; padding: 0.6rem 0.7rem; border-radius: 16px; text-align: left; background: hsl(var(--muted) / 0.45); transition: background-color 180ms ease, box-shadow 220ms ease; }

@@ -43,8 +43,9 @@ function KeyFiles({ group, name }: { group?: ClientFiles; name: string }) {
   );
 }
 
-const ORBIT = 116;
-// Clients sit on a ring around the hub, starting at the top, comfortably inside the outer text ring.
+const ORBIT = 106;
+// Clients sit on a ring around the hub, starting at the top. Their labels hang below the icons,
+// so the ring stays far enough inside the text ring that the widest (Claude Desktop) clears it.
 const orbitPoint = (index: number) => {
   const angle = (-90 + index * (360 / CLIENTS.length)) * Math.PI / 180;
   return { x: 160 + Math.cos(angle) * ORBIT, y: 160 + Math.sin(angle) * ORBIT };
@@ -60,7 +61,7 @@ function OrbitHub({ links, running, onOpen }: { links: Record<Client, Link>; run
   return (
     <button type="button" onClick={onOpen} data-dash-orbit data-live={live || undefined}
       aria-label={t("workspace.orbitLabel")} title={t("workspace.manageConnection")}
-      className="dash-orbit group relative mx-auto aspect-square w-full max-w-[336px] rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      className="dash-orbit group relative mx-auto aspect-square w-full max-w-[372px] rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <span aria-hidden className="dash-orbit-aura" />
       <svg viewBox="0 0 320 320" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
         <defs>
@@ -74,7 +75,7 @@ function OrbitHub({ links, running, onOpen }: { links: Record<Client, Link>; run
             <stop offset="65%" stopColor="hsl(262 84% 62%)" stopOpacity={live ? "0.1" : "0.04"} />
             <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0" />
           </radialGradient>
-          <path id={`${id}-ring`} d="M160,160 m-155,0 a155,155 0 1,1 310,0 a155,155 0 1,1 -310,0" />
+          <path id={`${id}-ring`} d="M160,160 m-164,0 a164,164 0 1,1 328,0 a164,164 0 1,1 -328,0" />
         </defs>
         <circle cx="160" cy="160" r="136" fill={`url(#${id}-glow)`} />
         <g className="orbit-text-spin">
