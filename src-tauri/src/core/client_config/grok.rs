@@ -1,7 +1,7 @@
 //! Additive Grok Build custom models. Every relay model and aggregate is its
 //! own `[model."<slug>/<id>"]` table in `$GROK_HOME/config.toml`, and
-//! `[models] default` names the chosen one. Sign-in, xAI's own models and the
-//! rest of the file stay Grok's.
+//! `[models] default` and `session_summary` name the chosen one. Sign-in,
+//! xAI's own models and the rest of the file stay Grok's.
 use super::*;
 use crate::core::model_targets::ModelTargetRef;
 use std::collections::BTreeSet;
@@ -273,7 +273,12 @@ impl ClientAdapter for Grok {
         if !entries.iter().any(|entry| entry.key == default) {
             return Err("clients.errors.modelSelection".into());
         }
-        let mut edits = vec![edit(&["models", "default"], json!(default))];
+        // Titles and summaries default to xAI's grok-4.6, which Grok would send to
+        // the relay with the relay's key; route them to the chosen model instead.
+        let mut edits = vec![
+            edit(&["models", "default"], json!(default)),
+            edit(&["models", "session_summary"], json!(default)),
+        ];
         for entry in entries {
             edits.extend(entry_edits(document, ctx, entry)?);
         }

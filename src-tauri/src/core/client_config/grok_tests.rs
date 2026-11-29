@@ -54,6 +54,7 @@ fn grok_direct_models_keep_the_file_and_restore_it_exactly() {
     assert!(text.starts_with("# my grok\n[ui]\ntheme = \"oscura-midnight\" # dark\n"), "{text}");
     let installed = grok(&manager);
     assert_eq!(installed["models"]["default"], "test-relay/chat-model");
+    assert_eq!(installed["models"]["session_summary"], "test-relay/chat-model", "titles stay on the relay model");
     assert_eq!(installed["models"]["web_search"], "grok-4.6");
     assert_eq!(installed["mcp_servers"]["context7"]["command"], "npx");
     let models = installed["model"].as_object().unwrap();
@@ -113,6 +114,7 @@ fn grok_router_mixes_relays_and_aggregates_under_the_router() {
     assert_eq!(models.len(), 2);
     let pool = crate::core::gateway::aggregate_id(&store, &store.aggregates[0]);
     assert_eq!(installed["models"]["default"], pool);
+    assert_eq!(installed["models"]["session_summary"], pool);
     assert_eq!(models[&pool]["model"], "public-deepseek");
     assert_eq!(models[&pool]["api_backend"], "responses");
     assert_eq!(models[&pool]["base_url"], "http://127.0.0.1:43127/clients/grok/aggregate/v1");
