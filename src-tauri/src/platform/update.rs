@@ -57,10 +57,11 @@ fn macos_update_installability() -> UpdateInstallabilityPayload {
         || bundle_path
             .as_deref()
             .is_some_and(is_app_translocation_path);
-    let disk_image = executable_path
+    // A mounted disk image is read-only; an external drive under /Volumes is not.
+    let disk_image = bundle_path
         .as_deref()
-        .is_some_and(is_disk_image_mount_path)
-        || bundle_path.as_deref().is_some_and(is_disk_image_mount_path);
+        .or(executable_path.as_deref())
+        .is_some_and(is_read_only_volume);
 
     let quarantined = bundle_path.as_deref().is_some_and(has_quarantine_attribute);
 
@@ -96,9 +97,15 @@ fn is_app_translocation_path(path: &Path) -> bool {
     path.to_string_lossy().contains("/AppTranslocation/")
 }
 
+/// The volume holding `path` is mounted read-only, as a disk image is.
 #[cfg(target_os = "macos")]
-fn is_disk_image_mount_path(path: &Path) -> bool {
-    path.to_string_lossy().starts_with("/Volumes/")
+fn is_read_only_volume(path: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+        return false;
+    };
+    let mut stats: libc::statfs = unsafe { std::mem::zeroed() };
+    unsafe { libc::statfs(path.as_ptr(), &mut stats) == 0 && stats.f_flags & libc::MNT_RDONLY as u32 != 0 }
 }
 
 #[cfg(target_os = "macos")]
@@ -114,7 +121,7 @@ fn has_quarantine_attribute(path: &Path) -> bool {
 
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
-    use super::{is_app_translocation_path, is_disk_image_mount_path, resolve_app_bundle_from_exe};
+    use super::{is_app_translocation_path, is_read_only_volume, resolve_app_bundle_from_exe};
     use std::path::Path;
 
     #[test]
@@ -135,10 +142,13 @@ mod tests {
     }
 
     #[test]
-    fn detects_disk_image_mount_paths() {
-        let dmg = Path::new("/Volumes/AgentHarbor/AgentHarbor.app/Contents/MacOS/AgentHarbor");
-        let regular = Path::new("/Applications/AgentHarbor.app/Contents/MacOS/AgentHarbor");
-        assert!(is_disk_image_mount_path(dmg));
-        assert!(!is_disk_image_mount_path(regular));
+    fn only_a_read_only_volume_counts_as_a_disk_image() {
+        // A writable folder anywhere, an external drive under /Volumes included, can update in place.
+        let temp = tempfile::tempdir().unwrap();
+        assert!(!is_read_only_volume(temp.path()));
+        assert!(!is_read_only_volume(Path::new("/Applications")));
+        // The sealed system volume is mounted read-only, like a disk image.
+        assert!(is_read_only_volume(Path::new("/System/Library")));
+        assert!(!is_read_only_volume(Path::new("/no/such/path")));
     }
 }

@@ -3316,6 +3316,8 @@
     "thresholdSavedDesc": "Auto-switch is off; only the threshold values were updated.",
     "upToDateDesc": "You are already on the latest version. No update is needed.",
     "updateCheckFailedDesc": "Check your network connection or try again later.",
+    "updateNoPlatform": "No update for this platform yet",
+    "updateNoPlatformDesc": "The published release has no build for this system yet; update by building locally.",
     "apiProxyTesting": "Testing",
     "apiProxySaving": "Saving",
     "apiProxyDetect": "Auto Detect",

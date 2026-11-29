@@ -3314,6 +3314,8 @@
     "thresholdSavedDesc": "自动切换未开启，仅更新了阈值。",
     "upToDateDesc": "目前已是最新版本，无需更新。",
     "updateCheckFailedDesc": "请检查网络连接或稍后再试。",
+    "updateNoPlatform": "暂无此平台的更新",
+    "updateNoPlatformDesc": "当前发布的版本里还没有这个系统的安装包，请通过本地构建更新。",
     "apiProxyTesting": "测试中",
     "apiProxySaving": "保存中",
     "apiProxyDetect": "一键检测",

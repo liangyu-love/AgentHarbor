@@ -22,7 +22,10 @@ interface DownloadProgress {
 
 type UpdateStatus = "idle" | "checking" | "available" | "downloading" | "installing" | "ready" | "error";
 
-export type UpdateCheckResult = "available" | "up-to-date" | "error" | "unconfigured";
+export type UpdateCheckResult = "available" | "up-to-date" | "error" | "unconfigured" | "no-platform";
+
+/** The release manifest has no build for this platform yet (macOS while only Windows is published). */
+const isMissingPlatform = (error: unknown) => /fallback platforms|platforms` object/i.test(errorMessage(error));
 
 /** Tells the result of a check someone asked for; an available update shows its own overlay. */
 export function announceUpdateCheck(t: TFunction, result: UpdateCheckResult) {
@@ -30,6 +33,8 @@ export function announceUpdateCheck(t: TFunction, result: UpdateCheckResult) {
     toast({ title: t("settings.upToDate"), description: t("settings.upToDateDesc"), variant: "default" });
   } else if (result === "unconfigured") {
     toast({ title: t("baseline.updaterUnavailable"), description: t("baseline.updaterUnavailableDesc") });
+  } else if (result === "no-platform") {
+    toast({ title: t("settings.updateNoPlatform"), description: t("settings.updateNoPlatformDesc") });
   } else if (result === "error") {
     toast({ title: t("settings.updateCheckFailed"), description: t("settings.updateCheckFailedDesc"), variant: "destructive" });
   }
@@ -44,7 +49,8 @@ export function useUpdateCheck() {
   const updateRef = useRef<Update | null>(null);
   const installedRef = useRef(false);
 
-  const checkForUpdate = useCallback(async (): Promise<UpdateCheckResult> => {
+  // A check nobody asked for (the one at start) fails quietly: it must never block the app.
+  const checkForUpdate = useCallback(async (options?: { silent?: boolean }): Promise<UpdateCheckResult> => {
     if (!isTauriRuntime()) {
       return "unconfigured";
     }
@@ -77,6 +83,15 @@ export function useUpdateCheck() {
       setStatus("idle");
       return "up-to-date";
     } catch (e) {
+      if (isMissingPlatform(e)) {
+        setStatus("idle");
+        return "no-platform";
+      }
+      if (options?.silent) {
+        console.warn("update check failed", e);
+        setStatus("idle");
+        return "error";
+      }
       setError(formatInvokeError(e));
       setStatus("error");
       return "error";
@@ -145,7 +160,7 @@ export function useUpdateCheck() {
   useEffect(() => {
     if (!isTauriRuntime()) return;
     const timer = setTimeout(() => {
-      checkForUpdate();
+      void checkForUpdate({ silent: true });
     }, 1500);
     return () => clearTimeout(timer);
   }, [checkForUpdate]);
