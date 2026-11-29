@@ -35,7 +35,10 @@ export async function testImageApi({ page, reset, captureDir }) {
   assert.equal(await model.inputValue(), "gpt-image-2");
   assert.deepEqual(await offeredModels(), ["gpt-image-2"]);
   await chooseProvider(MANUAL);
-  assert.deepEqual(await offeredModels(), ["gpt-image-2", "gpt-image-2.5-sunburst", "gpt-image-2.5-flare"]);
+  assert.deepEqual(await offeredModels(), [
+    "gpt-image-2.6-sunburst", "gpt-image-2.6-flare", "gpt-image-2.5-sunburst", "gpt-image-2.5-flare", "gpt-image-2",
+    "gemini-3.1-flash-image", "gemini-nano-banana-2.1", "gemini-3-pro-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image",
+  ]);
   console.log("PASS switching image providers lists only the chosen provider's image models");
 
   // The chosen provider, model and size are restored on the next visit.
@@ -134,6 +137,53 @@ export async function testImageApi({ page, reset, captureDir }) {
   assert.equal(await page.evaluate(() => window.review.imageRequests[1].quality), "auto");
   await page.evaluate(() => window.review.imageResolvers[1]());
   console.log("PASS switching to older models does not send unsupported extended quality");
+
+  // GPT-Image-2.6 adds a planning depth; only it sends one.
+  const complexity = page.getByRole("combobox", { name: "构思深度", exact: true });
+  assert.equal(await complexity.count(), 0, "older models have no planning depth");
+  await model.fill("gpt-image-2.6-flare");
+  await model.press("Enter");
+  await complexity.click();
+  await page.getByRole("option", { name: /^轻构思/ }).click();
+  await quality.click();
+  await page.getByRole("option", { name: /^最高 / }).click();
+  await page.locator("[data-image-generate]").click();
+  await page.waitForFunction(() => window.review.imageRequests.length === 3);
+  assert.deepEqual(await page.evaluate(() => {
+    const { model, quality, complexity } = window.review.imageRequests[2];
+    return { model, quality, complexity };
+  }), { model: "gpt-image-2.6-flare", quality: "max", complexity: "low" });
+  await page.evaluate(() => window.review.imageResolvers[2]());
+  console.log("PASS GPT-Image-2.6 offers max quality and sends the chosen planning depth");
+
+  // Gemini frames by ratio and resolution, has no quality, and never sends a planning depth.
+  await model.fill("gemini-3.1-flash-image");
+  await model.press("Enter");
+  const ratio = page.getByRole("combobox", { name: "画面比例", exact: true });
+  const resolution = page.getByRole("combobox", { name: "分辨率", exact: true });
+  await ratio.waitFor();
+  assert.equal(await size.count(), 0, "no pixel sizes for Gemini");
+  assert.equal(await quality.count(), 0, "no quality setting for Gemini");
+  assert.equal(await complexity.count(), 0);
+  assert.equal((await ratio.textContent()).trim(), "1:1");
+  await ratio.click();
+  await page.getByRole("option", { name: "21:9", exact: true }).waitFor();
+  await page.getByRole("option", { name: "1:8", exact: true }).click();
+  await resolution.click();
+  await page.getByRole("option", { name: /^2K/ }).click();
+  await page.locator("[data-image-generate]").click();
+  await page.waitForFunction(() => window.review.imageRequests.length === 4);
+  assert.deepEqual(await page.evaluate(() => {
+    const { model, size, complexity } = window.review.imageRequests[3];
+    return { model, size, complexity };
+  }), { model: "gemini-3.1-flash-image", size: "1:8@2K", complexity: null });
+  await page.evaluate(() => window.review.imageResolvers[3]());
+  // A model without 1:8 or a resolution setting keeps what it can.
+  await model.fill("gemini-2.5-flash-image");
+  await model.press("Enter");
+  await eventually(async () => assert.equal((await ratio.textContent()).trim(), "1:1"));
+  assert.equal(await resolution.count(), 0, "Gemini 2.5 Flash Image has no resolution setting");
+  console.log("PASS Gemini models get their own ratios and resolutions and send them as one size");
 
   await model.fill("gpt-image-2.5-flare-2026-09-08");
   await model.press("Enter");

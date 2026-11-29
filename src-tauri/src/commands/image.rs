@@ -17,6 +17,9 @@ use std::{
 };
 use tauri::State;
 
+#[path = "image_gemini.rs"]
+mod gemini;
+
 pub(super) const MAX_PROMPT_CHARS: usize = 32_000;
 /// GPT Image edits take up to 16 input images.
 pub(super) const MAX_REFERENCE_IMAGES: usize = 16;
@@ -158,6 +161,9 @@ pub struct ImageGenerationRequest {
     /// Image-to-image inputs in the order the prompt names them (图1, 图2…); none for text-to-image.
     #[serde(default)]
     pub images: Vec<String>,
+    /// How much planning GPT-Image-2.6 does before drawing: low, medium or high (its default).
+    #[serde(default)]
+    pub complexity: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -215,7 +221,13 @@ fn validate(request: &ImageGenerationRequest) -> Result<(), String> {
     if prompt.is_empty() || prompt.chars().count() > MAX_PROMPT_CHARS {
         return Err("image.errors.prompt".into());
     }
-    if !valid_size(&request.size) {
+    // Gemini sizes a picture by ratio and resolution, GPT Image by pixels; quality is GPT's alone.
+    let size_ok = if gemini::is_gemini_model(model) {
+        gemini::valid_size(&request.size)
+    } else {
+        valid_size(&request.size)
+    };
+    if !size_ok {
         return Err("image.errors.size".into());
     }
     if !matches!(
@@ -223,6 +235,13 @@ fn validate(request: &ImageGenerationRequest) -> Result<(), String> {
         "auto" | "low" | "medium" | "high" | "xhigh" | "max"
     ) {
         return Err("image.errors.quality".into());
+    }
+    if request
+        .complexity
+        .as_deref()
+        .is_some_and(|value| !matches!(value, "low" | "medium" | "high"))
+    {
+        return Err("image.errors.complexity".into());
     }
     if !(1..=4).contains(&request.count) {
         return Err("image.errors.count".into());
@@ -517,6 +536,9 @@ async fn generate(
     .map_err(|_| "newapi.errors.proxy")?
     .build()
     .map_err(|_| "newapi.errors.network")?;
+    if gemini::is_gemini_model(&request.model) {
+        return gemini::generate(&client, &connection.base_url, &connection.api_key, request).await;
+    }
     let endpoint = newapi::endpoint(
         &connection,
         if !request.images.is_empty() {
@@ -541,6 +563,9 @@ async fn generate(
             .text("size", request.size.clone())
             .text("quality", request.quality.clone())
             .text("n", request.count.to_string());
+        if let Some(complexity) = &request.complexity {
+            form = form.text("complexity", complexity.clone());
+        }
         // Repeated `image[]` parts keep their order, so 图1 is the first one sent.
         for (index, (bytes, mime, extension)) in decoded.into_iter().enumerate() {
             let part = multipart::Part::bytes(bytes)
@@ -563,10 +588,11 @@ async fn generate(
             "n": request.count,
             "size": request.size,
             "quality": request.quality,
+            "complexity": request.complexity,
         });
         if let Some(object) = body.as_object_mut() {
             object.retain(|_, value| {
-                !value.is_string() || !value.as_str().is_some_and(|text| text.is_empty())
+                !value.is_null() && (!value.is_string() || !value.as_str().is_some_and(|text| text.is_empty()))
             });
         }
         let mut headers = HeaderMap::new();
@@ -1283,6 +1309,7 @@ mod tests {
             quality: "max".into(),
             count: 1,
             images: Vec::new(),
+            complexity: None,
         };
         for size in [
             "auto",
@@ -1537,6 +1564,7 @@ mod tests {
                 quality: default_quality(),
                 count: 1,
                 images: Vec::new(),
+                complexity: None,
             },
             &paths,
         ))
@@ -1591,6 +1619,7 @@ mod tests {
                         true => vec![data_url.clone(), data_url.clone()],
                         false => Vec::new(),
                     },
+                    complexity: None,
                 },
                 &paths,
             ))
@@ -2102,6 +2131,7 @@ mod tests {
             quality: default_quality(),
             count: 1,
             images: Vec::new(),
+            complexity: None,
         };
         let started = std::time::Instant::now();
         let result = tauri::async_runtime::block_on(async {

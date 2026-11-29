@@ -48,6 +48,8 @@ export interface ImageGenerationRequest {
   prompt: string;
   size: string;
   quality: string;
+  /** GPT-Image-2.6's planning depth (low, medium, high); null for other models. */
+  complexity?: string | null;
   count: number;
   /** Image-to-image references in the order the prompt names them (图1, 图2…); empty for text-to-image. */
   images: string[];

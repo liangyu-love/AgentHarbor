@@ -4,11 +4,20 @@ import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { storageKeys } from "@/lib/storage-keys";
 import type { NewApiProvider } from "@/types/newapi";
-import { loadSavedConfig, qualitiesForModel, type SavedImageConfig } from "./workbench-types";
+import { loadSavedConfig, qualitiesForModel, sizeForModel, supportsComplexity, type Complexity, type SavedImageConfig } from "./workbench-types";
 
-const IMAGE_MODEL = /image|dall|gpt-image/i;
-/** Offered for manual setup, where no relay lists its own models. */
-const OFFICIAL_IMAGE_MODELS = ["gpt-image-2", "gpt-image-2.5-sunburst", "gpt-image-2.5-flare"];
+const IMAGE_MODEL = /image|dall|gpt-image|nano-banana/i;
+/** Offered for manual setup, where no relay lists its own models; newest first. */
+const OPENAI_IMAGE_MODELS = ["gpt-image-2.6-sunburst", "gpt-image-2.6-flare", "gpt-image-2.5-sunburst", "gpt-image-2.5-flare", "gpt-image-2"];
+const GEMINI_IMAGE_MODELS = ["gemini-3.1-flash-image", "gemini-nano-banana-2.1", "gemini-3-pro-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"];
+
+/** Google's own site serves Gemini alone; any other site may relay either. */
+function manualModels(site: string) {
+  try {
+    if (/(^|\.)googleapis\.com$/i.test(new URL(site.trim()).hostname)) return GEMINI_IMAGE_MODELS;
+  } catch { /* not a URL yet */ }
+  return [...OPENAI_IMAGE_MODELS, ...GEMINI_IMAGE_MODELS];
+}
 
 /** A relay's image models in its own order, plus its default model when that is one. */
 function imageModelsOf(provider: NewApiProvider) {
@@ -48,14 +57,18 @@ export function useImageConnection(pageActive: boolean, setError: (error: string
   const [keyStored, setKeyStored] = useState(false);
   const [keySites, setKeySites] = useState<string[]>([]);
   const [model, setModel] = useState(savedConfig.model);
-  const [size, setSize] = useState(savedConfig.size);
+  const [chosenSize, setSize] = useState(savedConfig.size);
+  // Gemini sizes by ratio and resolution, GPT by pixels: the size follows the model's kind.
+  const size = sizeForModel(model, chosenSize);
   const [chosenQuality, setQuality] = useState(savedConfig.quality);
+  const [complexity, setComplexity] = useState<Complexity>(savedConfig.complexity);
+  const complexitySupported = supportsComplexity(model);
   const qualityOptions = qualitiesForModel(model);
   const quality = qualityOptions.some(item => item.value === chosenQuality) ? chosenQuality : "auto";
 
   const selectedProvider = providers.find(provider => provider.id === providerId);
   const providerModels = selectedProvider ? imageModelsOf(selectedProvider) : [];
-  const modelOptions = providerModels.length > 0 ? providerModels : OFFICIAL_IMAGE_MODELS;
+  const modelOptions = providerModels.length > 0 ? providerModels : manualModels(baseUrl);
 
   const refreshKeyStatus = useCallback(async (site: string, usedKey?: string) => {
     if (site.trim() !== currentSite.current) return;
@@ -78,7 +91,7 @@ export function useImageConnection(pageActive: boolean, setError: (error: string
       try {
         localStorage.setItem(storageKeys.imageWorkbenchConfig, JSON.stringify({
           baseUrl: savedConfig.baseUrl, model: savedConfig.model,
-          size: savedConfig.size, quality: savedConfig.quality,
+          size: savedConfig.size, quality: savedConfig.quality, complexity: savedConfig.complexity,
         } satisfies SavedImageConfig));
       } catch {
         try { localStorage.removeItem(storageKeys.imageWorkbenchConfig); } catch { /* unavailable storage */ }
@@ -113,10 +126,10 @@ export function useImageConnection(pageActive: boolean, setError: (error: string
     try {
       localStorage.setItem(
         storageKeys.imageWorkbenchConfig,
-        JSON.stringify({ baseUrl, model, size, quality, providerId } satisfies SavedImageConfig),
+        JSON.stringify({ baseUrl, model, size, quality, complexity, providerId } satisfies SavedImageConfig),
       );
     } catch { /* storage may be disabled */ }
-  }, [baseUrl, legacyKeyMigrationPending, model, providerChoiceInitialized, providerId, quality, size]);
+  }, [baseUrl, complexity, legacyKeyMigrationPending, model, providerChoiceInitialized, providerId, quality, size]);
 
   const refreshKeySites = useCallback(() => {
     void api.image.keySites().then(setKeySites).catch(() => setKeySites([]));
@@ -193,6 +206,7 @@ export function useImageConnection(pageActive: boolean, setError: (error: string
     imageProviders, providerId, chooseProvider,
     baseUrl, setBaseUrl, apiKey, setApiKey, keyStored, keySites, saveKey, forgetKey, markKeyUsed,
     model, setModel, modelOptions, size, setSize, quality, setQuality, qualityOptions, hasCredentials,
+    complexity, setComplexity, complexitySupported,
   };
 }
 

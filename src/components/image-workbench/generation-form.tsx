@@ -19,7 +19,7 @@ import { SaveAsTemplateButton } from "./prompt-template-dialog";
 import { ReferenceStrip } from "./reference-strip";
 import { rememberedBook } from "./use-prompt-library";
 import type { ImageConnection } from "./use-image-connection";
-import { SIZES, type GenerationJob, type ReferenceImage } from "./workbench-types";
+import { COMPLEXITIES, SIZES, geminiOptions, geminiSizeParts, isGeminiImageModel, type Complexity, type GenerationJob, type ReferenceImage } from "./workbench-types";
 
 const COUNTS = [1, 2, 3, 4];
 
@@ -55,6 +55,9 @@ export function GenerationForm({
   const [libraryKind, setLibraryKind] = useState(rememberedBook);
   const panel = useConnectionPanel(connection);
   const selectedQuality = connection.qualityOptions.find(item => item.value === connection.quality);
+  const gemini = isGeminiImageModel(connection.model);
+  const geminiChoices = geminiOptions(connection.model);
+  const geminiSize = geminiSizeParts(connection.size);
   const connected = connection.hasCredentials && connection.model.trim().length > 0;
   const busy = generationJobs.some(job => job.status === "running" || job.status === "queued");
 
@@ -151,39 +154,93 @@ export function GenerationForm({
               ))}
             </div>
           </div>
-          <Select value={connection.size} onValueChange={connection.setSize}>
-            <SelectTrigger className="ink-select-trigger !h-9 !w-auto min-w-0 max-w-[13rem] flex-1 basis-36" aria-label={t("image.studio.form.size")}>
-              {/* The ratio name always shows; the pixel size gives way first when the dock is narrow. */}
-              <SelectValue>
-                <span className="flex min-w-0 items-baseline gap-1.5">
-                  <span className="shrink-0">{SIZES.find(item => item.value === connection.size)?.label ?? connection.size}</span>
-                  <span className="truncate text-[11px] tabular-nums text-muted-foreground">{connection.size.replace("x", "×")}</span>
-                </span>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent className="ink-select-content" position="popper" side="top">
-              {SIZES.map(item => (
-                <SelectItem key={item.value} value={item.value} className="ink-select-item">
-                  {item.label} ({item.value})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={connection.quality} onValueChange={connection.setQuality}>
-            <SelectTrigger className="ink-select-trigger !h-9 !w-auto min-w-0 max-w-[8rem] flex-1 basis-20 items-center" aria-label={t("image.studio.form.quality")}>
-              <SelectValue>{selectedQuality?.label ?? connection.quality}</SelectValue>
-            </SelectTrigger>
-            <SelectContent className="ink-select-content" position="popper" side="top">
-              {connection.qualityOptions.map(item => (
-                <SelectItem key={item.value} value={item.value} className="ink-select-item">
-                  <span className="flex flex-col gap-0.5">
-                    <span>{item.label}</span>
-                    <span className="text-[10px] text-muted-foreground">{item.tip}</span>
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {gemini ? (
+            <>
+              {/* Gemini frames a picture by ratio and resolution instead of pixels. */}
+              <Select value={geminiSize.ratio} onValueChange={ratio => connection.setSize(`${ratio}@${geminiSize.resolution}`)}>
+                <SelectTrigger data-gemini-ratio className="ink-select-trigger !h-9 !w-auto min-w-0 max-w-[9rem] flex-1 basis-24" aria-label={t("image.studio.gemini.ratio")}>
+                  <SelectValue>{geminiSize.ratio === "auto" ? t("image.studio.gemini.auto") : geminiSize.ratio}</SelectValue>
+                </SelectTrigger>
+                <SelectContent className="ink-select-content" position="popper" side="top">
+                  {["auto", ...geminiChoices.ratios].map(ratio => (
+                    <SelectItem key={ratio} value={ratio} className="ink-select-item">
+                      {ratio === "auto" ? t("image.studio.gemini.autoRatio") : ratio}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {geminiChoices.resolutions.length > 0 && (
+                <Select value={geminiSize.resolution} onValueChange={resolution => connection.setSize(`${geminiSize.ratio}@${resolution}`)}>
+                  <SelectTrigger data-gemini-resolution className="ink-select-trigger !h-9 !w-auto min-w-0 max-w-[8rem] flex-1 basis-20 items-center" aria-label={t("image.studio.gemini.resolution")}>
+                    <SelectValue>{geminiSize.resolution === "auto" ? t("image.studio.gemini.auto") : geminiSize.resolution}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent className="ink-select-content" position="popper" side="top">
+                    {["auto", ...geminiChoices.resolutions].map(resolution => (
+                      <SelectItem key={resolution} value={resolution} className="ink-select-item">
+                        <span className="flex flex-col gap-0.5">
+                          <span>{resolution === "auto" ? t("image.studio.gemini.auto") : resolution}</span>
+                          <span className="text-[10px] text-muted-foreground">{t(`image.studio.gemini.resolutionTip.${resolution}`)}</span>
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </>
+          ) : (
+            <>
+              <Select value={connection.size} onValueChange={connection.setSize}>
+                <SelectTrigger className="ink-select-trigger !h-9 !w-auto min-w-0 max-w-[13rem] flex-1 basis-36" aria-label={t("image.studio.form.size")}>
+                  {/* The ratio name always shows; the pixel size gives way first when the dock is narrow. */}
+                  <SelectValue>
+                    <span className="flex min-w-0 items-baseline gap-1.5">
+                      <span className="shrink-0">{SIZES.find(item => item.value === connection.size)?.label ?? connection.size}</span>
+                      <span className="truncate text-[11px] tabular-nums text-muted-foreground">{connection.size.replace("x", "×")}</span>
+                    </span>
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent className="ink-select-content" position="popper" side="top">
+                  {SIZES.map(item => (
+                    <SelectItem key={item.value} value={item.value} className="ink-select-item">
+                      {item.label} ({item.value})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={connection.quality} onValueChange={connection.setQuality}>
+                <SelectTrigger className="ink-select-trigger !h-9 !w-auto min-w-0 max-w-[8rem] flex-1 basis-20 items-center" aria-label={t("image.studio.form.quality")}>
+                  <SelectValue>{selectedQuality?.label ?? connection.quality}</SelectValue>
+                </SelectTrigger>
+                <SelectContent className="ink-select-content" position="popper" side="top">
+                  {connection.qualityOptions.map(item => (
+                    <SelectItem key={item.value} value={item.value} className="ink-select-item">
+                      <span className="flex flex-col gap-0.5">
+                        <span>{item.label}</span>
+                        <span className="text-[10px] text-muted-foreground">{item.tip}</span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          )}
+          {connection.complexitySupported && (
+            <Select value={connection.complexity} onValueChange={value => connection.setComplexity(value as Complexity)}>
+              <SelectTrigger data-image-complexity className="ink-select-trigger !h-9 !w-auto min-w-0 max-w-[8rem] flex-1 basis-20 items-center" aria-label={t("image.studio.complexity.label")}>
+                <SelectValue>{t(`image.studio.complexity.${connection.complexity}.label`)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent className="ink-select-content" position="popper" side="top">
+                {COMPLEXITIES.map(value => (
+                  <SelectItem key={value} value={value} className="ink-select-item">
+                    <span className="flex flex-col gap-0.5">
+                      <span>{t(`image.studio.complexity.${value}.label`)}</span>
+                      <span className="text-[10px] text-muted-foreground">{t(`image.studio.complexity.${value}.tip`)}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
 
           {/* 挥毫生图核心按钮 */}
           <Button

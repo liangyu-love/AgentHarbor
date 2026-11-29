@@ -112,6 +112,7 @@ export function ImageWorkbenchPage() {
       prompt: prompt.trim(),
       size: connection.size,
       quality: connection.quality,
+      complexity: connection.complexitySupported ? connection.complexity : null,
       count,
       images: references.map(item => item.src),
     });

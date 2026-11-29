@@ -2184,6 +2184,34 @@
         "save": "Save {{item}}",
         "saveAsHint": "Save the current prompt to the library",
         "saveAs": "Save as template"
+      },
+      "gemini": {
+        "ratio": "Aspect ratio",
+        "resolution": "Resolution",
+        "auto": "Auto",
+        "autoRatio": "Auto (follows the reference or the model)",
+        "resolutionTip": {
+          "auto": "The model decides",
+          "512": "Fastest · rough preview",
+          "1K": "About 1024 px · default",
+          "2K": "About 2048 px · more detail",
+          "4K": "About 4096 px · slowest"
+        }
+      },
+      "complexity": {
+        "label": "Planning",
+        "low": {
+          "label": "Light",
+          "tip": "Fastest · edits and simple scenes"
+        },
+        "medium": {
+          "label": "Balanced",
+          "tip": "Speed and composition both"
+        },
+        "high": {
+          "label": "Deep",
+          "tip": "Default · steadier layouts and text"
+        }
       }
     },
     "title": "Image Workbench",
@@ -2227,7 +2255,11 @@
       "imageMaterialsShared": "The gallery already uses this folder. Choose another one.",
       "galleryShared": "Image materials already use this folder. Choose another one.",
       "assistRouter": "The local router is not running, so the polishing model cannot be reached.",
-      "assistEmpty": "The model returned nothing. Try again or choose another model."
+      "assistEmpty": "The model returned nothing. Try again or choose another model.",
+      "complexity": "Planning must be light, balanced or deep.",
+      "blocked": "The model's safety policy stopped this image. Adjust the prompt or references and try again.",
+      "noImage": "The model answered in text without an image. Try rewording.",
+      "rejected": "The service refused the request; the model name, ratio or resolution may not be supported."
     },
     "saveLocal": "Save locally",
     "saveAs": "Save as…",
