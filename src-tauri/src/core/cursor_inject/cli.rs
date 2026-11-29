@@ -1,7 +1,8 @@
 //! `cursor-agent`: `CURSOR_API_ENDPOINT` points it at the local front. On
-//! Windows the variable is set for the user, so every new terminal picks it
-//! up; AgentHarbor puts the old value back when it lets go. Elsewhere there is
-//! no user-wide place for it, so the command to use is shown instead.
+//! Windows and macOS the variable is set for the user (the registry, or
+//! AgentHarbor's shell file), so every new terminal picks it up; AgentHarbor
+//! puts the old value back when it lets go. Elsewhere there is no user-wide
+//! place for it, so the command to use is shown instead.
 use serde::{Deserialize, Serialize};
 
 use crate::platform::terminal_environment::EnvironmentValue;
@@ -20,10 +21,10 @@ pub fn installed() -> bool {
     crate::core::account_sources::cursor::executable().is_some()
 }
 
-/// Whether the user-wide variable can be managed here: on Windows, and not
-/// while clients are isolated in a home of their own.
+/// Whether the user-wide variable can be managed here: on Windows and macOS,
+/// and not while clients are isolated in a home of their own.
 pub fn supported() -> bool {
-    cfg!(windows) && std::env::var_os("AGENT_HARBOR_CLIENT_HOME").is_none_or(|home| home.is_empty())
+    cfg!(any(windows, target_os = "macos")) && std::env::var_os("AGENT_HARBOR_CLIENT_HOME").is_none_or(|home| home.is_empty())
 }
 
 /// How to run the CLI against the front by hand.
@@ -35,10 +36,10 @@ pub fn command(url: &str) -> String {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod platform {
     use super::*;
-    use crate::platform::terminal_environment::{windows::UserEnvironment, Environment};
+    use crate::platform::terminal_environment::{Environment, UserEnvironment};
 
     pub fn apply(url: &str, held: Option<&Lease>, previous_port: u16) -> Result<Lease, String> {
         let mut environment = UserEnvironment::open(true)?;
@@ -75,7 +76,7 @@ mod platform {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 mod platform {
     use super::*;
 
@@ -96,11 +97,11 @@ pub use platform::{apply, current, release};
 
 /// Opens a terminal whose `cursor-agent` uses the front.
 pub fn open_terminal(url: &str) -> Result<(), String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        crate::platform::terminal_environment::windows::open_terminal(&[(VARIABLE.to_owned(), url.to_owned())])
+        crate::platform::terminal_environment::open_terminal(&[(VARIABLE.to_owned(), url.to_owned())])
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         crate::platform::process::open_terminal_with_command(&command(url)).map_err(|error| error.to_string())
     }

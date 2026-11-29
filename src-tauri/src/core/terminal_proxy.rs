@@ -1,4 +1,5 @@
-//! Independent, recoverable ownership of the Windows user's proxy environment.
+//! Independent, recoverable ownership of the user's proxy environment: the
+//! registry on Windows, AgentHarbor's shell file on macOS (see terminal_environment).
 //! No process-global environment changes: the app's API proxy remains separate.
 use super::{
     api_client,
@@ -192,7 +193,7 @@ fn status(settings: &Settings, env: &mut impl Environment) -> Result<TerminalPro
         .or_else(|| std::env::var("NO_PROXY").ok())
         .unwrap_or_default();
     Ok(TerminalProxyStatus {
-        supported: cfg!(windows),
+        supported: cfg!(any(windows, target_os = "macos")),
         enabled: settings.lease.is_some(),
         applied: settings.lease.is_some() && !pending && conflicts.is_empty(),
         url: settings.url.clone(),
@@ -359,15 +360,15 @@ fn set_with_environment(
 
 pub fn load_status(paths: &CodexPaths) -> Result<TerminalProxyStatus, String> {
     let _guard = guard()?;
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        let mut env = crate::platform::terminal_environment::windows::UserEnvironment::open(false)?;
+        let mut env = crate::platform::terminal_environment::UserEnvironment::open(false)?;
         return status(
             &load(&paths.app_data_dir.join("terminal-proxy.dat"))?,
             &mut env,
         );
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = paths;
         Ok(TerminalProxyStatus {
@@ -409,9 +410,9 @@ pub fn set(
     bypass: &str,
 ) -> Result<TerminalProxyStatus, String> {
     let _guard = guard()?;
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        let mut env = crate::platform::terminal_environment::windows::UserEnvironment::open(true)?;
+        let mut env = crate::platform::terminal_environment::UserEnvironment::open(true)?;
         return set_with_environment(
             &paths.app_data_dir.join("terminal-proxy.dat"),
             &mut env,
@@ -420,7 +421,7 @@ pub fn set(
             bypass,
         );
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = (paths, enabled, url, bypass);
         Err("settings.terminalProxy.errors.unsupported".into())
@@ -429,10 +430,10 @@ pub fn set(
 
 pub fn open_terminal(paths: &CodexPaths) -> Result<(), String> {
     let _guard = guard()?;
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let settings = load(&paths.app_data_dir.join("terminal-proxy.dat"))?;
-        let mut env = crate::platform::terminal_environment::windows::UserEnvironment::open(false)?;
+        let mut env = crate::platform::terminal_environment::UserEnvironment::open(false)?;
         if !status(&settings, &mut env)?.applied {
             return Err("settings.terminalProxy.errors.changed".into());
         }
@@ -451,9 +452,9 @@ pub fn open_terminal(paths: &CodexPaths) -> Result<(), String> {
                     .ok_or_else(|| "settings.terminalProxy.errors.storage".to_owned())
             })
             .collect::<Result<Vec<_>, _>>()?;
-        return crate::platform::terminal_environment::windows::open_terminal(&values);
+        return crate::platform::terminal_environment::open_terminal(&values);
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = paths;
         Err("settings.terminalProxy.errors.unsupported".into())

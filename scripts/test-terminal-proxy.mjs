@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { eventually } from "./eventually.mjs";
 
+// The browser runs on this machine, so the page shows this platform's wording.
+const OPEN_TERMINAL = process.platform === "darwin" ? "打开终端" : "打开 PowerShell";
+
 export async function testTerminalProxy({ page, reset, captureDir }) {
   const mount = async (options = {}) => {
     await reset("compact");
@@ -23,7 +26,7 @@ export async function testTerminalProxy({ page, reset, captureDir }) {
 
   await mount();
   await state("disabled").waitFor();
-  await eventually(async () => assert.equal(await page.getByRole("button", { name: "打开 PowerShell" }).count(), 0));
+  await eventually(async () => assert.equal(await page.getByRole("button", { name: OPEN_TERMINAL }).count(), 0));
   await open();
   assert.equal(await save().isEnabled(), false);
   await dialog().getByRole("button", { name: "使用软件代理地址" }).click();
@@ -35,12 +38,12 @@ export async function testTerminalProxy({ page, reset, captureDir }) {
   await dialog().waitFor({ state: "detached" });
   await state("enabled").waitFor();
   assert.deepEqual(await page.evaluate(() => window.review.terminalSetCalls), [{ enabled: true, url: "http://127.0.0.1:7890", noProxy: "example.internal,localhost,127.0.0.1,::1" }]);
-  await page.getByRole("button", { name: "打开 PowerShell", exact: true }).click();
+  await page.getByRole("button", { name: OPEN_TERMINAL, exact: true }).click();
   await page.waitForFunction(() => window.review.terminalOpenCalls === 1);
   await page.getByRole("button", { name: "关闭并恢复", exact: true }).click();
   await state("disabled").waitFor();
   assert.equal(await page.evaluate(() => window.review.terminalSetCalls.at(-1).enabled), false);
-  console.log("PASS terminal proxy loads, reuses an HTTP app proxy, tests two services, saves, launches PowerShell and restores independently");
+  console.log("PASS terminal proxy loads, reuses an HTTP app proxy, tests two services, saves, opens a terminal and restores independently");
 
   await mount({ terminalTestHold: true });
   await open();
@@ -67,7 +70,7 @@ export async function testTerminalProxy({ page, reset, captureDir }) {
   for (const [patch, expected] of [[{ ...active, conflicts: ["HTTP_PROXY"] }, "changed"], [{ ...active, applied: false, recoveryRequired: true }, "recoveryRequired"]]) {
     await mount({ terminalStatusPatch: patch });
     await state(expected).waitFor();
-    await eventually(async () => assert.equal(await page.getByRole("button", { name: "打开 PowerShell", exact: true }).isDisabled(), true));
+    await eventually(async () => assert.equal(await page.getByRole("button", { name: OPEN_TERMINAL, exact: true }).isDisabled(), true));
     await open();
     assert.equal(await save().count(), 0);
     // Restoring remains possible with an empty or invalid address.
@@ -122,8 +125,8 @@ export async function testTerminalProxy({ page, reset, captureDir }) {
       return { enabled: cached.enabled, url: cached.url };
     }), { enabled: operation !== "restore", url: operation === "restore" ? active.url : nextUrl });
     await state(operation === "restore" ? "disabled" : "enabled").waitFor();
-    if (operation === "restore") assert.equal(await page.getByRole("button", { name: "打开 PowerShell", exact: true }).count(), 0);
-    else assert.equal(await page.getByRole("button", { name: "打开 PowerShell", exact: true }).isEnabled(), true);
+    if (operation === "restore") assert.equal(await page.getByRole("button", { name: OPEN_TERMINAL, exact: true }).count(), 0);
+    else assert.equal(await page.getByRole("button", { name: OPEN_TERMINAL, exact: true }).isEnabled(), true);
   }
   console.log("PASS late status reads cannot overwrite enabling, URL edits or restoration after a successful save");
 
@@ -131,13 +134,13 @@ export async function testTerminalProxy({ page, reset, captureDir }) {
   await open();
   await url().fill("http://127.0.0.1:7890");
   await save().click();
-  await dialog().getByRole("alert").filter({ hasText: "无法读取或写入 Windows 用户环境变量" }).waitFor();
+  await dialog().getByRole("alert").filter({ hasText: "无法读取或写入用户环境变量" }).waitFor();
   await eventually(async () => assert.equal(await url().inputValue(), "http://127.0.0.1:7890"));
   await page.evaluate(() => { window.review.terminalSaveFailure = null; });
   await save().click();
   await state("enabled").waitFor();
   await page.evaluate(() => { window.review.terminalOpenFailure = true; });
-  await page.getByRole("button", { name: "打开 PowerShell", exact: true }).click();
+  await page.getByRole("button", { name: OPEN_TERMINAL, exact: true }).click();
   await page.waitForFunction(() => window.review.terminalOpenCalls === 1);
   await page.waitForFunction(() => window.review.lastToast === "出错了");
   console.log("PASS proxy save failures are translated, preserve the draft for retry and terminal launch failures are surfaced");

@@ -3199,7 +3199,7 @@
       "edit": "编辑终端代理",
       "loading": "读取中",
       "loadFailed": "读取失败",
-      "unsupported": "仅 Windows",
+      "unsupported": "仅 Windows 和 macOS",
       "recoveryRequired": "待恢复",
       "changed": "配置已变化",
       "enabled": "已开启",
@@ -3236,12 +3236,19 @@
         "storage": "无法读取或保存终端代理配置。",
         "recovery": "上次代理操作未完成，请先关闭并恢复。",
         "changed": "代理配置已被其他程序修改，请先关闭并恢复，再重新启用。",
-        "unsupported": "终端代理目前仅支持 Windows。",
-        "environment": "无法读取或写入 Windows 用户环境变量，请重试。",
-        "launch": "无法打开 PowerShell，请检查其是否已安装。",
+        "unsupported": "终端代理目前仅支持 Windows 和 macOS。",
+        "environment": "无法读取或写入用户环境变量，请重试。",
+        "launch": "无法打开终端，请重试。",
         "test": "代理连通性测试失败，请重试。"
       },
-      "directClients": "直连模式的 Claude Code、OpenCode、Pi 从新终端启动时会使用它。"
+      "directClients": "直连模式的 Claude Code、OpenCode、Pi 从新终端启动时会使用它。",
+      "macos": {
+        "dialogDescription": "为当前用户设置代理环境变量：写入 AgentHarbor 自己的配置文件，并在 ~/.zshenv（已有 bash、fish 配置时也会加）里加一段加载语句；关闭时全部撤掉。",
+        "restartHint": "保存后新开的终端窗口就会使用；已经打开的窗口和标签页仍是旧配置。从程序坞打开的 App 需重新打开。",
+        "openTerminal": "打开终端",
+        "restoredDesc": "已撤掉代理环境变量，新开的终端窗口生效。",
+        "notificationFailed": "配置已写入，新开的终端会使用；从程序坞打开的 App 可能要重新登录 macOS 才能拿到。"
+      }
     },
     "appearance": "外观",
     "backgroundTitle": "自定义背景壁纸",

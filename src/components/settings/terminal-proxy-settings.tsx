@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { formatInvokeError } from "@/lib/invoke-error";
 import { cn } from "@/lib/utils";
+import { isMacPlatform } from "@/lib/platform";
 import { toast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,9 @@ import {
 import type { ApiProxyConfigPayload, TerminalProxyProbe } from "@/types";
 
 const PREFIX = "settings.terminalProxy.";
+// macOS keeps the variables in a shell file, so a few lines read differently there.
+const MAC_TEXT = new Set(["dialogDescription", "restartHint", "openTerminal", "restoredDesc", "notificationFailed"]);
+const textKey = (key: string) => PREFIX + (MAC_TEXT.has(key) && isMacPlatform() ? `macos.${key}` : key);
 
 /** This owns only the terminal environment; the application's API proxy is separate. */
 export function TerminalProxySettings({ currentProxy, focusRequested, onFocusHandled }: {
@@ -84,9 +88,9 @@ export function TerminalProxySettings({ currentProxy, focusRequested, onFocusHan
       queryClient.setQueryData(queryKeys.terminalProxy, result);
       clearProbe();
       setOpen(false);
-      const detail = !result.notificationSent ? t(PREFIX + "notificationFailed")
+      const detail = !result.notificationSent ? t(textKey("notificationFailed"))
         : result.preservedVariables.length ? t(PREFIX + "preserved", { variables: result.preservedVariables.join(", ") })
-        : result.enabled ? t(PREFIX + "restartHint") : t(PREFIX + "restoredDesc");
+        : result.enabled ? t(textKey("restartHint")) : t(textKey("restoredDesc"));
       toast({ title: t(PREFIX + (result.enabled ? "saved" : "restored")), description: detail, variant: "success" });
     },
     onError: error => {
@@ -159,7 +163,7 @@ export function TerminalProxySettings({ currentProxy, focusRequested, onFocusHan
         {status?.supported && status.enabled && (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" disabled={!status.applied || blocked || launch.isPending || save.isPending} onClick={() => launch.mutate()} aria-busy={launch.isPending}>
-              <ButtonBusyContent busy={launch.isPending} idleIcon={<Terminal className="h-3.5 w-3.5" />} idleLabel={t(PREFIX + "openTerminal")} busyLabel={t(PREFIX + "opening")} />
+              <ButtonBusyContent busy={launch.isPending} idleIcon={<Terminal className="h-3.5 w-3.5" />} idleLabel={t(textKey("openTerminal"))} busyLabel={t(PREFIX + "opening")} />
             </Button>
             <Button variant="ghost" size="sm" disabled={save.isPending || launch.isPending} onClick={() => submit(false)} aria-busy={save.isPending && save.variables === false}>
               <ButtonBusyContent busy={save.isPending && save.variables === false} idleLabel={t(PREFIX + "restore")} busyLabel={t(PREFIX + "restoring")} />
@@ -172,7 +176,7 @@ export function TerminalProxySettings({ currentProxy, focusRequested, onFocusHan
         <DialogContent className="max-w-md" onEscapeKeyDown={event => { if (saveLock.current) event.preventDefault(); }} onPointerDownOutside={event => { if (saveLock.current) event.preventDefault(); }}>
           <DialogHeader>
             <DialogTitle>{t(PREFIX + "title")}</DialogTitle>
-            <DialogDescription>{t(PREFIX + "dialogDescription")}</DialogDescription>
+            <DialogDescription>{t(textKey("dialogDescription"))}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-1">
             <div className="space-y-2">
@@ -201,7 +205,7 @@ export function TerminalProxySettings({ currentProxy, focusRequested, onFocusHan
             </div>}
             {formError && <p className="text-xs text-destructive" role="alert">{formError}</p>}
             {blocked && <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">{t(PREFIX + (status?.recoveryRequired ? "recoveryHint" : "changedHint"))}</p>}
-            <p className="text-xs leading-relaxed text-muted-foreground">{t(PREFIX + "restartHint")}</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">{t(textKey("restartHint"))}</p>
           </div>
           <DialogFooter className="gap-2 sm:space-x-0">
             <Button variant="outline" onClick={() => changeOpen(false)} disabled={save.isPending}>{t("common.cancel")}</Button>

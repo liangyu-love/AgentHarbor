@@ -3201,7 +3201,7 @@
       "edit": "Edit terminal proxy",
       "loading": "Loading",
       "loadFailed": "Load failed",
-      "unsupported": "Windows only",
+      "unsupported": "Windows and macOS only",
       "recoveryRequired": "Recovery needed",
       "changed": "Configuration changed",
       "enabled": "Enabled",
@@ -3238,12 +3238,19 @@
         "storage": "Could not read or save the terminal proxy configuration.",
         "recovery": "The last proxy operation did not finish. Disable and restore first.",
         "changed": "Another application changed the proxy configuration. Disable and restore before enabling again.",
-        "unsupported": "Terminal proxy currently supports Windows only.",
-        "environment": "Could not read or write Windows user environment variables. Try again.",
-        "launch": "Could not open PowerShell. Check that it is installed.",
+        "unsupported": "Terminal proxy currently supports Windows and macOS only.",
+        "environment": "Could not read or write user environment variables. Try again.",
+        "launch": "Could not open a terminal. Try again.",
         "test": "Proxy connectivity test failed. Try again."
       },
-      "directClients": "Claude Code, OpenCode and Pi in direct mode use it when started from a new terminal."
+      "directClients": "Claude Code, OpenCode and Pi in direct mode use it when started from a new terminal.",
+      "macos": {
+        "dialogDescription": "Set proxy environment variables for your user: AgentHarbor writes a file of its own and adds a block that loads it to ~/.zshenv (and to your bash or fish configuration if you have one); disabling removes all of it.",
+        "restartHint": "New terminal windows use it after saving; windows and tabs already open keep the old configuration. Reopen apps started from the Dock.",
+        "openTerminal": "Open Terminal",
+        "restoredDesc": "Proxy environment variables removed. New terminal windows apply it.",
+        "notificationFailed": "Configuration saved and new terminals use it; apps opened from the Dock may need you to sign in to macOS again."
+      }
     },
     "appearance": "Appearance",
     "backgroundTitle": "Custom Background",

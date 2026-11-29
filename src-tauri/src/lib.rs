@@ -70,6 +70,9 @@ pub fn run() {
         .manage(commands::desktop_exit::ExitCoordinator::default())
         .setup(|app| {
             core::autostart::refresh();
+            // launchd forgets the terminal proxy and Cursor's endpoint on restart; give them back to Dock apps.
+            #[cfg(target_os = "macos")]
+            std::thread::spawn(platform::terminal_environment::macos::sync_launchd);
             if let Some(window) = app.get_webview_window("main") {
                 // The window starts hidden; a sign-in start stays in the tray.
                 if core::autostart::launched_at_sign_in() {
