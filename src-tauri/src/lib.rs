@@ -178,7 +178,8 @@ pub fn run() {
 
             TrayIconBuilder::with_id("main")
                 .icon(tray_icon)
-                .icon_as_template(false)
+                // macOS tints a template glyph to match the menu bar.
+                .icon_as_template(cfg!(target_os = "macos"))
                 .tooltip("AgentHarbor")
                 .menu(&tray_menu)
                 .on_menu_event(|app, event| {
@@ -192,6 +193,7 @@ pub fn run() {
                 })
                 .show_menu_on_left_click(true)
                 .build(app)?;
+            commands::tray_menu::spawn_refresher(app.handle());
 
             schedule_startup_main_window_reveal(app.handle());
             commands::auto_switch::spawn(app.handle().clone());
@@ -467,7 +469,12 @@ pub fn run() {
 }
 
 fn load_tray_template_icon() -> Result<Image<'static>, String> {
-    let reader = ImageReader::new(Cursor::new(include_bytes!("../icons/32x32.png")))
+    // A monochrome anchor on macOS, drawn @2x for the 18pt menu bar; the app icon elsewhere.
+    #[cfg(target_os = "macos")]
+    let bytes: &[u8] = include_bytes!("../icons/tray-template.png");
+    #[cfg(not(target_os = "macos"))]
+    let bytes: &[u8] = include_bytes!("../icons/32x32.png");
+    let reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|e| format!("failed to guess tray icon format: {e}"))?;
     let decoded = reader

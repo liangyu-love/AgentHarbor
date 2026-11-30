@@ -3,12 +3,14 @@
 //! language. The status lines and check marks are refreshed in place when the
 //! pointer reaches the icon, so the menu is current by the time it opens;
 //! today's usage is counted off the main thread and at most once a minute.
-use crate::core::{autostart, cursor_inject, relay_usage, repository::Repository, router_proxy, routing_runtime};
+//! On macOS the menu bar can also show today's cost, CPU and memory beside
+//! the icon, kept current by a background refresher.
+use crate::core::{autostart, cursor_inject, relay_usage, repository::Repository, router_proxy, routing_runtime, system_cpu, system_memory};
 use crate::platform::paths::CodexPaths;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::menu::{CheckMenuItem, Menu, MenuBuilder, MenuItem, SubmenuBuilder};
+use tauri::menu::{CheckMenuItem, IconMenuItem, Menu, MenuBuilder, MenuItem, NativeIcon, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, Manager, Wry};
 use tauri_plugin_notification::NotificationExt;
 
@@ -16,6 +18,9 @@ const TRAY_ID: &str = "main";
 const HEADER_ID: &str = "tray_header";
 const ROUTER_ID: &str = "tray_router";
 const USAGE_ID: &str = "tray_usage";
+const MEMORY_ID: &str = "tray_memory";
+const CPU_ID: &str = "tray_cpu";
+const TITLE_PREFIX: &str = "tray_title:";
 const OPEN_MAIN_ID: &str = "tray_open_main";
 const NAVIGATE_PREFIX: &str = "tray_navigate:";
 const CURSOR_IDE_ID: &str = "tray_cursor_ide";
@@ -78,8 +83,10 @@ fn pick(zh: &'static str, en: &'static str) -> &'static str {
 /// The menu items whose text or check mark changes while the menu exists.
 #[derive(Clone)]
 struct Items {
-    router: MenuItem<Wry>,
+    router: IconMenuItem<Wry>,
     usage: MenuItem<Wry>,
+    memory: MenuItem<Wry>,
+    cpu: MenuItem<Wry>,
     ide: CheckMenuItem<Wry>,
     cli: Option<CheckMenuItem<Wry>>,
     autostart: Option<CheckMenuItem<Wry>>,
@@ -98,10 +105,105 @@ fn paths(app: &AppHandle) -> Option<CodexPaths> {
 }
 
 fn router_text() -> String {
+    // macOS draws a status dot beside the line; elsewhere the text carries it.
+    let dot = |on: bool| if cfg!(target_os = "macos") { "" } else if on { "● " } else { "○ " };
     match router_proxy::running_port() {
-        Some(port) => format!("{} · {port}", pick("● 本地路由运行中", "● Local router running")),
-        None => pick("○ 本地路由未运行", "○ Local router stopped").to_owned(),
+        Some(port) => format!("{}{} · {port}", dot(true), pick("本地路由运行中", "Local router running")),
+        None => format!("{}{}", dot(false), pick("本地路由未运行", "Local router stopped")),
     }
+}
+
+fn router_icon() -> NativeIcon {
+    if router_proxy::running_port().is_some() {
+        NativeIcon::StatusAvailable
+    } else {
+        NativeIcon::StatusNone
+    }
+}
+
+const GIB: f64 = (1u64 << 30) as f64;
+
+/// The memory in use and its share of all memory, as the maintenance page counts it.
+fn memory_share() -> Option<(f64, f64, f64)> {
+    let memory = system_memory::status().memory?;
+    (memory.total > 0).then(|| {
+        let used = memory.in_use as f64;
+        (used / GIB, memory.total as f64 / GIB, used / memory.total as f64 * 100.0)
+    })
+}
+
+fn memory_text() -> String {
+    match memory_share() {
+        Some((used, total, share)) => format!("{} {used:.1} / {total:.0} GB · {share:.0}%", pick("内存", "Memory")),
+        None => pick("内存：无法读取", "Memory: unavailable").to_owned(),
+    }
+}
+
+fn cpu_text(share: Option<f64>) -> String {
+    match share {
+        Some(share) => format!("CPU {share:.0}%"),
+        None => pick("CPU 读取中…", "CPU: reading…").to_owned(),
+    }
+}
+
+/// What the menu bar shows beside the icon (macOS); today's cost by default.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TitleParts {
+    pub cost: bool,
+    pub cpu: bool,
+    pub memory: bool,
+}
+
+impl Default for TitleParts {
+    fn default() -> Self {
+        Self { cost: true, cpu: false, memory: false }
+    }
+}
+
+const TITLE_FILE: &str = "tray-title.json";
+/// The parts the menu bar shows, in the order shown.
+const TITLE_PARTS: [(&str, &str, &str); 3] = [("cost", "今日花费", "Today's cost"), ("cpu", "CPU 占用", "CPU load"), ("memory", "内存占用", "Memory use")];
+
+fn title_parts(app: &AppHandle) -> TitleParts {
+    paths(app)
+        .and_then(|paths| std::fs::read(paths.app_data_dir.join(TITLE_FILE)).ok())
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+fn save_title_parts(app: &AppHandle, parts: TitleParts) {
+    let Some(paths) = paths(app) else { return };
+    let saved = serde_json::to_vec(&parts)
+        .map_err(|error| error.to_string())
+        .and_then(|bytes| std::fs::write(paths.app_data_dir.join(TITLE_FILE), bytes).map_err(|error| error.to_string()));
+    if let Err(error) = saved {
+        log::warn!("saving the menu bar parts failed: {error}");
+    }
+}
+
+fn part_on(parts: TitleParts, name: &str) -> bool {
+    match name {
+        "cost" => parts.cost,
+        "cpu" => parts.cpu,
+        _ => parts.memory,
+    }
+}
+
+/// The short text beside the icon: `$1.24  CPU 23%  内存 70%`.
+pub fn title_text(parts: TitleParts, cost: Option<f64>, cpu: Option<f64>, memory: Option<f64>, english: bool) -> String {
+    let mut shown = Vec::new();
+    if parts.cost {
+        shown.push(cost.map_or_else(|| "$–".to_owned(), |cost| format!("${cost:.2}")));
+    }
+    if parts.cpu {
+        shown.push(cpu.map_or_else(|| "CPU –".to_owned(), |cpu| format!("CPU {cpu:.0}%")));
+    }
+    if parts.memory {
+        let label = if english { "MEM" } else { "内存" };
+        shown.push(memory.map_or_else(|| format!("{label} –"), |share| format!("{label} {share:.0}%")));
+    }
+    shown.join("  ")
 }
 
 fn usage_text() -> String {
@@ -119,6 +221,11 @@ fn usage_text() -> String {
     }
 }
 
+fn today_cost() -> Option<f64> {
+    let counted = USAGE.lock().ok().and_then(|usage| *usage)?;
+    Some(relay_usage::micros_to_usd(counted.2))
+}
+
 fn cursor_flags(app: &AppHandle) -> (bool, bool) {
     paths(app)
         .map(|paths| cursor_inject::load(&paths.app_data_dir))
@@ -132,13 +239,17 @@ pub fn create_tray_menu(app: &AppHandle) -> Result<Menu<Wry>, String> {
 fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let version = app.package_info().version.to_string();
     let header = MenuItem::with_id(app, HEADER_ID, format!("AgentHarbor v{version}"), false, None::<&str>)?;
-    let router = MenuItem::with_id(app, ROUTER_ID, router_text(), false, None::<&str>)?;
+    let router = IconMenuItem::with_id_and_native_icon(app, ROUTER_ID, router_text(), false, Some(router_icon()), None::<&str>)?;
     let usage = MenuItem::with_id(app, USAGE_ID, usage_text(), false, None::<&str>)?;
-    let open = MenuItem::with_id(app, OPEN_MAIN_ID, pick("打开 AgentHarbor", "Open AgentHarbor"), true, None::<&str>)?;
+    let memory = MenuItem::with_id(app, MEMORY_ID, memory_text(), false, None::<&str>)?;
+    let cpu = MenuItem::with_id(app, CPU_ID, cpu_text(system_cpu::usage()), false, None::<&str>)?;
+    let mac = cfg!(target_os = "macos");
+    let open = MenuItem::with_id(app, OPEN_MAIN_ID, pick("打开 AgentHarbor", "Open AgentHarbor"), true, mac.then_some("Cmd+O"))?;
     let mut pages = SubmenuBuilder::new(app, pick("前往页面", "Go to"));
     for (route, zh, en) in PAGES {
         let label = if english() { en } else { zh };
-        pages = pages.item(&MenuItem::with_id(app, format!("{NAVIGATE_PREFIX}{route}"), label, true, None::<&str>)?);
+        let shortcut = (mac && route == "settings").then_some("Cmd+,");
+        pages = pages.item(&MenuItem::with_id(app, format!("{NAVIGATE_PREFIX}{route}"), label, true, shortcut)?);
     }
     let pages = pages.build()?;
 
@@ -154,12 +265,14 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .transpose()?;
     let check_update = MenuItem::with_id(app, CHECK_UPDATE_ID, pick("检查更新", "Check for updates"), true, None::<&str>)?;
     let open_data = MenuItem::with_id(app, OPEN_DATA_ID, pick("打开数据目录", "Open data folder"), true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, QUIT_ID, pick("退出", "Quit"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, QUIT_ID, pick("退出 AgentHarbor", "Quit AgentHarbor"), true, mac.then_some("Cmd+Q"))?;
 
     let mut menu = MenuBuilder::new(app)
         .item(&header)
         .item(&router)
         .item(&usage)
+        .item(&memory)
+        .item(&cpu)
         .separator()
         .item(&open)
         .item(&pages)
@@ -169,6 +282,16 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         menu = menu.item(cli);
     }
     menu = menu.separator();
+    // Only macOS shows text beside a tray icon.
+    if mac {
+        let parts = title_parts(app);
+        let mut shown = SubmenuBuilder::new(app, pick("菜单栏显示", "Show in menu bar"));
+        for (name, zh, en) in TITLE_PARTS {
+            let label = if english() { en } else { zh };
+            shown = shown.item(&CheckMenuItem::with_id(app, format!("{TITLE_PREFIX}{name}"), label, true, part_on(parts, name), None::<&str>)?);
+        }
+        menu = menu.item(&shown.build()?);
+    }
     if let Some(autostart) = &autostart {
         menu = menu.item(autostart);
     }
@@ -179,7 +302,7 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     }
     let menu = menu.separator().item(&quit).build()?;
     if let Ok(mut items) = ITEMS.lock() {
-        *items = Some(Items { router, usage, ide, cli, autostart });
+        *items = Some(Items { router, usage, memory, cpu, ide, cli, autostart });
     }
     Ok(menu)
 }
@@ -197,6 +320,11 @@ pub fn rebuild_tray_menu(app: &AppHandle) {
 /// Brings the status lines and check marks up to date in place, and counts
 /// today's usage again once the last count is a minute old.
 pub fn refresh_tray_menu(app: &AppHandle) {
+    count_usage_if_stale(app);
+    update_items(app);
+}
+
+fn count_usage_if_stale(app: &AppHandle) {
     let stale = USAGE
         .lock()
         .map(|usage| usage.is_none_or(|(at, _, _)| at.elapsed() >= USAGE_TTL))
@@ -217,7 +345,28 @@ pub fn refresh_tray_menu(app: &AppHandle) {
             update_items(&app);
         });
     }
-    update_items(app);
+}
+
+/// Keeps the menu bar text current: every two seconds while it shows CPU or
+/// memory, every half minute for the cost alone, and idle when it shows nothing.
+pub fn spawn_refresher(app: &AppHandle) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    // The first CPU reading is the baseline the next one is measured against.
+    let _ = system_cpu::usage();
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            let parts = title_parts(&app);
+            if parts.cost {
+                count_usage_if_stale(&app);
+            }
+            update_items(&app);
+            let fast = parts.cpu || parts.memory;
+            tokio::time::sleep(Duration::from_secs(if fast { 2 } else { 30 })).await;
+        }
+    });
 }
 
 fn update_items(app: &AppHandle) {
@@ -229,8 +378,13 @@ fn update_items(app: &AppHandle) {
     let Some(items) = ITEMS.lock().ok().and_then(|items| items.clone()) else {
         return;
     };
+    let cpu = system_cpu::usage();
+    let memory = memory_share();
     let _ = items.router.set_text(router_text());
+    let _ = items.router.set_native_icon(Some(router_icon()));
     let _ = items.usage.set_text(usage_text());
+    let _ = items.memory.set_text(memory_text());
+    let _ = items.cpu.set_text(cpu_text(cpu));
     let _ = items.ide.set_checked(ide_on);
     if let Some(cli) = &items.cli {
         let _ = cli.set_checked(cli_on);
@@ -238,6 +392,28 @@ fn update_items(app: &AppHandle) {
     if let Some(autostart) = &items.autostart {
         let _ = autostart.set_checked(startup.enabled);
     }
+    if cfg!(target_os = "macos") {
+        if let Some(tray) = app.tray_by_id(TRAY_ID) {
+            let text = title_text(title_parts(app), today_cost(), cpu, memory.map(|(_, _, share)| share), english());
+            let _ = tray.set_title(if text.is_empty() { None } else { Some(text) });
+        }
+    }
+}
+
+/// Shows or hides one part of the menu bar text, and redraws it at once.
+fn toggle_title_part(app: &AppHandle, name: &str) {
+    let mut parts = title_parts(app);
+    match name {
+        "cost" => parts.cost = !parts.cost,
+        "cpu" => parts.cpu = !parts.cpu,
+        "memory" => parts.memory = !parts.memory,
+        _ => return,
+    }
+    save_title_parts(app, parts);
+    if parts.cost {
+        count_usage_if_stale(app);
+    }
+    update_items(app);
 }
 
 fn navigate(app: &AppHandle, route: &str) {
@@ -297,6 +473,10 @@ pub fn handle_tray_menu_event(app: &AppHandle, event_id: &str) {
         navigate(app, route);
         return;
     }
+    if let Some(part) = event_id.strip_prefix(TITLE_PREFIX) {
+        toggle_title_part(app, part);
+        return;
+    }
     match event_id {
         OPEN_MAIN_ID => {
             let _ = super::hotspot::focus_main_window(app.clone());
@@ -333,5 +513,16 @@ mod tests {
             assert!(routes.contains(&format!("\"{route}\"")), "{route}");
         }
         assert!(PAGES.iter().any(|(route, _, _)| *route == CURSOR_PAGE));
+    }
+
+    #[test]
+    fn the_menu_bar_text_shows_the_chosen_parts_in_order() {
+        let all = TitleParts { cost: true, cpu: true, memory: true };
+        assert_eq!(title_text(all, Some(1.237), Some(23.4), Some(70.2), false), "$1.24  CPU 23%  内存 70%");
+        assert_eq!(title_text(all, Some(0.0), Some(5.0), Some(41.0), true), "$0.00  CPU 5%  MEM 41%");
+        assert_eq!(title_text(TitleParts::default(), None, Some(9.0), None, false), "$–", "cost alone by default, a dash until counted");
+        assert_eq!(title_text(TitleParts { cost: false, cpu: false, memory: false }, Some(1.0), None, None, false), "");
+        let partial: TitleParts = serde_json::from_str(r#"{"cpu":true}"#).unwrap();
+        assert_eq!(partial, TitleParts { cost: true, cpu: true, memory: false }, "missing fields keep their defaults");
     }
 }
