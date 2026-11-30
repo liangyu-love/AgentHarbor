@@ -115,6 +115,7 @@ export function ImageWorkbenchPage() {
       complexity: connection.complexitySupported ? connection.complexity : null,
       count,
       images: references.map(item => item.src),
+      markup: connection.markupSupported ? references[0]?.markup?.src ?? null : null,
     });
   };
 

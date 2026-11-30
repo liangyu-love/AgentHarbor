@@ -48,8 +48,11 @@ export async function testProviderModelResolutions({ page, reset, captureDir }) 
   const searchSaved = await save();
   assert.equal(searchSaved.chatSearch,"mimo");
   await page.locator("#reopen-saved").click();
-  if (!(await searchContract.isVisible())) await page.getByRole("button",{name:/高级设置/}).click();
-  await searchContract.getByText("上游 MiMo Chat 搜索",{exact:true}).waitFor();
+  // The reopened card may still be re-rendering, so unfold the advanced settings until they show.
+  await eventually(async () => {
+    if (!(await searchContract.isVisible())) await page.getByRole("button",{name:/高级设置/}).click();
+    assert.equal((await searchContract.textContent()).trim(),"上游 MiMo Chat 搜索");
+  });
   if (captureDir) {
     await searchContract.scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(captureDir,"provider-search-contract.png"),animations:"disabled"});

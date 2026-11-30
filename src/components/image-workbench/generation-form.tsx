@@ -119,7 +119,7 @@ export function GenerationForm({
             }} />
         )}
 
-        <ReferenceStrip references={references} setReferences={setReferences} upload={upload} dropping={dropping} />
+        <ReferenceStrip references={references} setReferences={setReferences} upload={upload} dropping={dropping} markupSupported={connection.markupSupported} />
 
         <PromptLibrary kind={libraryKind} onKindChange={setLibraryKind} prompt={prompt} onPromptChange={setPrompt}
           references={references} onAddReferences={addReferences}

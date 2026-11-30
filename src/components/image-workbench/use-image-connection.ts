@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { storageKeys } from "@/lib/storage-keys";
 import type { NewApiProvider } from "@/types/newapi";
-import { loadSavedConfig, qualitiesForModel, sizeForModel, supportsComplexity, type Complexity, type SavedImageConfig } from "./workbench-types";
+import { loadSavedConfig, qualitiesForModel, sizeForModel, supportsComplexity, supportsMarkup, type Complexity, type SavedImageConfig } from "./workbench-types";
 
 const IMAGE_MODEL = /image|dall|gpt-image|nano-banana/i;
 /** Offered for manual setup, where no relay lists its own models; newest first. */
@@ -63,6 +63,7 @@ export function useImageConnection(pageActive: boolean, setError: (error: string
   const [chosenQuality, setQuality] = useState(savedConfig.quality);
   const [complexity, setComplexity] = useState<Complexity>(savedConfig.complexity);
   const complexitySupported = supportsComplexity(model);
+  const markupSupported = supportsMarkup(model);
   const qualityOptions = qualitiesForModel(model);
   const quality = qualityOptions.some(item => item.value === chosenQuality) ? chosenQuality : "auto";
 
@@ -206,7 +207,7 @@ export function useImageConnection(pageActive: boolean, setError: (error: string
     imageProviders, providerId, chooseProvider,
     baseUrl, setBaseUrl, apiKey, setApiKey, keyStored, keySites, saveKey, forgetKey, markKeyUsed,
     model, setModel, modelOptions, size, setSize, quality, setQuality, qualityOptions, hasCredentials,
-    complexity, setComplexity, complexitySupported,
+    complexity, setComplexity, complexitySupported, markupSupported,
   };
 }
 

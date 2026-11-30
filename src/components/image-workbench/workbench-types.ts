@@ -65,6 +65,11 @@ export function supportsComplexity(model: string) {
   return /^gpt-image-2\.6-(sunburst|flare)(?:-\d{4}-\d{2}-\d{2})?$/.test(model.trim());
 }
 
+/** Markup-guided editing came with GPT-Image-2.5 and 2.6; relays may prefix the name. */
+export function supportsMarkup(model: string) {
+  return /gpt-image-2\.[56]-/i.test(model.trim());
+}
+
 export const COMPLEXITIES = ["low", "medium", "high"] as const;
 export type Complexity = typeof COMPLEXITIES[number];
 
@@ -123,7 +128,17 @@ export type ReferenceImage = {
   materialId?: string;
   name?: string;
   note?: string;
+  /** Circles and notes drawn over it; only 图1's go with an edit. */
+  markup?: Markup;
 };
+
+export type MarkupTool = "pen" | "ellipse" | "rect" | "arrow" | "eraser";
+
+/** One mark, in the picture's own pixels. */
+export type MarkupStroke = { tool: MarkupTool; color: string; width: number; points: Array<[number, number]> };
+
+/** The strokes, kept for more editing, and the transparent PNG they make at the picture's size. */
+export type Markup = { strokes: MarkupStroke[]; src: string };
 
 export type GenerationJob = {
   id: string;

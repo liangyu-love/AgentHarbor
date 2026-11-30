@@ -164,6 +164,9 @@ pub struct ImageGenerationRequest {
     /// How much planning GPT-Image-2.6 does before drawing: low, medium or high (its default).
     #[serde(default)]
     pub complexity: Option<String>,
+    /// A transparent PNG drawn over 图1, its own size: circles and notes that say where to change it.
+    #[serde(default)]
+    pub markup: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -184,6 +187,14 @@ fn default_quality() -> String {
 
 fn default_count() -> u8 {
     1
+}
+
+/// Markup-guided edits are a GPT-Image-2.5 / 2.6 feature; relays may prefix the name.
+fn supports_markup(model: &str) -> bool {
+    let model = model.trim().to_ascii_lowercase();
+    ["gpt-image-2.5-", "gpt-image-2.6-"]
+        .iter()
+        .any(|family| model.contains(family))
 }
 
 /// GPT Image 2/2.5 accepts dimensions within these documented bounds.
@@ -256,6 +267,14 @@ fn validate(request: &ImageGenerationRequest) -> Result<(), String> {
     {
         return Err("image.errors.inputTooLarge".into());
     }
+    if let Some(markup) = &request.markup {
+        if request.images.is_empty() || !supports_markup(model) {
+            return Err("image.errors.markupModel".into());
+        }
+        if markup.len() > MAX_IMAGE_BYTES * 2 {
+            return Err("image.errors.inputTooLarge".into());
+        }
+    }
     Ok(())
 }
 
@@ -295,6 +314,24 @@ fn decode_image_data(value: &str) -> Result<(Vec<u8>, String, String), String> {
     })?;
     let (mime, extension) = image_format_names(format);
     Ok((bytes, mime.into(), extension.into()))
+}
+
+/// The markup layer must be a PNG exactly as large as the picture it is drawn on.
+fn check_markup(markup: &str, first: &[u8]) -> Result<Vec<u8>, String> {
+    let (bytes, mime, _) = decode_image_data(markup).map_err(|_| "image.errors.markup".to_owned())?;
+    if mime != "image/png" {
+        return Err("image.errors.markup".into());
+    }
+    let size = |bytes: &[u8]| {
+        image::ImageReader::new(Cursor::new(bytes))
+            .with_guessed_format()
+            .ok()
+            .and_then(|reader| reader.into_dimensions().ok())
+    };
+    match (size(&bytes), size(first)) {
+        (Some(layer), Some(picture)) if layer == picture => Ok(bytes),
+        _ => Err("image.errors.markupSize".into()),
+    }
 }
 
 fn read_limited(reader: impl Read, limit: usize) -> Result<Vec<u8>, String> {
@@ -550,11 +587,17 @@ async fn generate(
     let auth = newapi::auth_header(&connection.api_key)?;
     let response = if !request.images.is_empty() {
         let images = request.images.clone();
-        let decoded = super::blocking(move || {
-            images
+        let markup = request.markup.clone();
+        let (decoded, markup) = super::blocking(move || {
+            let decoded = images
                 .iter()
                 .map(|image| decode_image_data(image))
-                .collect::<Result<Vec<_>, _>>()
+                .collect::<Result<Vec<_>, _>>()?;
+            let markup = match markup {
+                Some(markup) => Some(check_markup(&markup, &decoded[0].0)?),
+                None => None,
+            };
+            Ok::<_, String>((decoded, markup))
         })
         .await?;
         let mut form = multipart::Form::new()
@@ -573,6 +616,13 @@ async fn generate(
                 .mime_str(&mime)
                 .map_err(|_| "image.errors.input".to_owned())?;
             form = form.part("image[]", part);
+        }
+        if let Some(bytes) = markup {
+            let part = multipart::Part::bytes(bytes)
+                .file_name("markup.png")
+                .mime_str("image/png")
+                .map_err(|_| "image.errors.markup".to_owned())?;
+            form = form.part("markup", part);
         }
         client
             .post(endpoint)
@@ -1310,6 +1360,7 @@ mod tests {
             count: 1,
             images: Vec::new(),
             complexity: None,
+            markup: None,
         };
         for size in [
             "auto",
@@ -1565,6 +1616,7 @@ mod tests {
                 count: 1,
                 images: Vec::new(),
                 complexity: None,
+                markup: None,
             },
             &paths,
         ))
@@ -1620,6 +1672,7 @@ mod tests {
                         false => Vec::new(),
                     },
                     complexity: None,
+                    markup: None,
                 },
                 &paths,
             ))
@@ -1650,6 +1703,55 @@ mod tests {
                 assert_eq!(body["n"], 1);
             }
         }
+    }
+
+    #[test]
+    fn markup_edits_send_the_layer_and_check_its_model_and_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = CodexPaths::from_home(dir.path().join("codex"));
+        let picture = |width, height| {
+            let bytes = std::fs::read(image_fixture(&paths, width, height, image::ImageFormat::Png)).unwrap();
+            format!("data:image/png;base64,{}", STANDARD.encode(bytes))
+        };
+        let (photo, layer, wrong) = (picture(4, 3), picture(4, 3), picture(3, 4));
+        let request = |model: &str, images: Vec<String>, markup: &str| ImageGenerationRequest {
+            provider_id: None,
+            base_url: String::new(),
+            api_key: "sk-markup-fixture".into(),
+            model: model.into(),
+            prompt: "Make the circled cup blue".into(),
+            size: "auto".into(),
+            quality: "auto".into(),
+            count: 1,
+            images,
+            complexity: Some("low".into()),
+            markup: Some(markup.into()),
+        };
+        assert!(validate(&request("gpt-image-2.6-flare", vec![photo.clone()], &layer)).is_ok());
+        assert!(validate(&request("relay/gpt-image-2.5-sunburst", vec![photo.clone()], &layer)).is_ok());
+        for (model, images) in [
+            ("gpt-image-2", vec![photo.clone()]),
+            ("gemini-3.1-flash-image", vec![photo.clone()]),
+            ("gpt-image-2.6-flare", Vec::new()),
+        ] {
+            assert_eq!(validate(&request(model, images, &layer)).unwrap_err(), "image.errors.markupModel");
+        }
+        let first = STANDARD.decode(photo.split_once(',').unwrap().1).unwrap();
+        assert!(check_markup(&layer, &first).is_ok());
+        assert_eq!(check_markup(&wrong, &first).unwrap_err(), "image.errors.markupSize");
+
+        let response = serde_json::json!({"data": [{"b64_json": photo.split_once(',').unwrap().1}]});
+        let (base_url, server) = local_image_server(vec![image_response(response.to_string())]);
+        std::fs::write(&paths.settings_path, serde_json::json!({"apiProxy":{"mode":"direct"}}).to_string()).unwrap();
+        let mut edit = request("gpt-image-2.6-flare", vec![photo.clone(), photo.clone()], &layer);
+        edit.base_url = base_url;
+        tauri::async_runtime::block_on(generate(edit, &paths)).unwrap();
+        let requests = server.join().unwrap();
+        let (headers, body) = requests[0].split_once("\r\n\r\n").unwrap();
+        assert!(headers.starts_with("POST /v1/images/edits "));
+        assert!(body.contains("name=\"markup\"; filename=\"markup.png\""));
+        assert!(body.contains("name=\"complexity\"\r\n\r\nlow\r\n"));
+        assert!(!body.contains("name=\"mask\""));
     }
 
     #[test]
@@ -2132,6 +2234,7 @@ mod tests {
             count: 1,
             images: Vec::new(),
             complexity: None,
+            markup: None,
         };
         let started = std::time::Instant::now();
         let result = tauri::async_runtime::block_on(async {

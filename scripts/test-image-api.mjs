@@ -185,6 +185,69 @@ export async function testImageApi({ page, reset, captureDir }) {
   assert.equal(await resolution.count(), 0, "Gemini 2.5 Flash Image has no resolution setting");
   console.log("PASS Gemini models get their own ratios and resolutions and send them as one size");
 
+  // Marks drawn over 图1 go along as a transparent PNG the picture's size, on 2.5/2.6 alone.
+  const strip = page.locator("[data-image-reference]");
+  const picture = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 640, height: 480 });
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#88aacc";
+    context.fillRect(0, 0, 640, 480);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await strip.locator("input[type=file]").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from(picture, "base64") });
+  await strip.locator('[data-reference="图1"]').waitFor();
+  assert.equal(await strip.locator("[data-markup-open]").count(), 0, "Gemini takes no markup");
+  await model.fill("gpt-image-2.6-sunburst");
+  await model.press("Enter");
+  await strip.locator("[data-markup-open]").click();
+  const editor = page.locator("[data-markup-editor]");
+  const canvas = editor.locator("[data-markup-canvas]");
+  await canvas.waitFor();
+  const box = await canvas.boundingBox();
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.7, { steps: 6 });
+  await page.mouse.up();
+  await editor.getByRole("radio", { name: "箭头" }).click();
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.1);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.65, box.y + box.height * 0.35, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.press("Meta+z");
+  await page.keyboard.press("Meta+Shift+z");
+  await editor.locator("[data-markup-save]").click();
+  await editor.waitFor({ state: "hidden" });
+  await strip.locator("[data-reference-markup]").waitFor();
+  assert.equal((await strip.locator("[data-markup-open]").textContent()).trim(), "改标注");
+  await page.locator("[data-image-generate]").click();
+  await page.waitForFunction(() => window.review.imageRequests.length === 5);
+  const layer = await page.evaluate(async () => {
+    const { markup, images } = window.review.imageRequests[4];
+    const image = new Image();
+    image.src = markup;
+    await image.decode();
+    const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const alpha = [[0, 0], [image.width * 0.45, image.height * 0.3]].map(([x, y]) => context.getImageData(x, y, 1, 1).data[3]);
+    return { png: markup.startsWith("data:image/png;base64,"), width: image.width, height: image.height, images: images.length, alpha };
+  });
+  assert.equal(layer.png, true);
+  assert.deepEqual([layer.width, layer.height, layer.images], [640, 480, 1]);
+  assert.equal(layer.alpha[0], 0, "untouched areas stay transparent");
+  assert.ok(layer.alpha[1] > 0, "the circle is drawn where it was dragged");
+  await page.evaluate(() => window.review.imageResolvers[4]());
+  // On a model without markup the marks stay, dimmed, and are not sent.
+  await model.fill("gpt-image-2");
+  await model.press("Enter");
+  await strip.locator("[data-markup-stray]").waitFor();
+  await page.locator("[data-image-generate]").click();
+  await page.waitForFunction(() => window.review.imageRequests.length === 6);
+  assert.equal(await page.evaluate(() => window.review.imageRequests[5].markup), null);
+  await page.evaluate(() => window.review.imageResolvers[5]());
+  await strip.getByRole("button", { name: "移除图1" }).click();
+  console.log("PASS markup drawn over image 1 is sent as a same-size transparent PNG on 2.5/2.6 only");
+
   await model.fill("gpt-image-2.5-flare-2026-09-08");
   await model.press("Enter");
   await quality.click();

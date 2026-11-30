@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
-import { Upload, X } from "lucide-react";
+import { PenLine, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { MarkupEditor } from "./markup-editor";
 import { usePointerSort } from "./use-pointer-sort";
 import { MAX_REFERENCES, type ReferenceImage } from "./workbench-types";
 
@@ -14,12 +15,14 @@ const moved = <T,>(items: T[], from: number, to: number) => {
 };
 
 /** The image-to-image references, in the order the prompt names them: 图1, 图2… */
-export function ReferenceStrip({ references, setReferences, upload, dropping }: {
+export function ReferenceStrip({ references, setReferences, upload, dropping, markupSupported }: {
   references: ReferenceImage[];
   setReferences: (references: ReferenceImage[]) => void;
   upload: (files: File[]) => Promise<void>;
   /** Pictures are being dragged over the workbench; they land here. */
   dropping: boolean;
+  /** The model takes marks drawn over 图1 as edit instructions. */
+  markupSupported: boolean;
 }) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -36,6 +39,10 @@ export function ReferenceStrip({ references, setReferences, upload, dropping }: 
   }, [references.length]);
   const sort = usePointerSort({ onMove: (from, to) => setReferences(moved(references, from, to)) });
   const single = references.length === 1;
+  const [marking, setMarking] = useState<string | null>(null);
+  const marked = references.find(item => item.key === marking);
+  // Marks travel with 图1 alone; elsewhere, or on a model without markup, they wait unsent.
+  const strayMarks = references.some((item, index) => item.markup && (index > 0 || !markupSupported));
   return (
     <div
       data-image-reference
@@ -123,13 +130,35 @@ export function ReferenceStrip({ references, setReferences, upload, dropping }: 
                   )}
                   {...sort.handleProps(index, references.length)}
                 >
+                  <span className={cn("relative block", single && "mx-auto w-fit")}>
                   <img
                     src={item.src}
                     alt={item.name ? t("image.studio.refs.altNamed", { label, name: item.name }) : t("image.studio.refs.alt", { label })}
                     draggable={false}
                     className={cn("mx-auto rounded", single ? "max-h-48 object-contain" : "h-20 w-full object-cover")}
                   />
+                  {item.markup && (
+                    <img src={item.markup.src} alt="" aria-hidden draggable={false} data-reference-markup
+                      className={cn("pointer-events-none absolute inset-0 h-full w-full rounded", single ? "object-contain" : "object-cover", (index > 0 || !markupSupported) && "opacity-40")} />
+                  )}
+                  </span>
                 </button>
+                {markupSupported && index === 0 && (
+                  <button
+                    type="button"
+                    data-markup-open
+                    onClick={() => setMarking(item.key)}
+                    title={t("image.studio.markup.openTip")}
+                    className={cn(
+                      "absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-full px-1.5 py-0.5 font-serif text-[10px] font-semibold shadow-sm ring-1 transition-colors",
+                      item.markup ? "bg-[#b83b38] text-white ring-[#b83b38]/50" : "bg-background/90 text-foreground/80 ring-border/60 hover:text-[#b83b38]",
+                      !single && item.name && "bottom-6",
+                    )}
+                  >
+                    <PenLine className="h-3 w-3" />
+                    {item.markup ? t("image.studio.markup.edit") : t("image.studio.markup.open")}
+                  </button>
+                )}
                 <span className="pointer-events-none absolute left-1.5 top-1.5 rounded bg-black/55 px-1 font-sans text-[10px] font-semibold text-white">
                   {label}
                 </span>
@@ -151,6 +180,24 @@ export function ReferenceStrip({ references, setReferences, upload, dropping }: 
             );
           })}
         </div>
+      )}
+      {strayMarks && (
+        <p className="mt-2 font-serif text-[11px] text-amber-700 dark:text-amber-400" data-markup-stray>
+          {markupSupported ? t("image.studio.markup.onlyFirst") : t("image.studio.markup.unsupported")}
+        </p>
+      )}
+      {marked && (
+        <MarkupEditor
+          open
+          src={marked.src}
+          label={t("image.studio.refs.imageN", { index: references.indexOf(marked) + 1 })}
+          markup={marked.markup}
+          onClose={() => setMarking(null)}
+          onSave={markup => {
+            setReferences(references.map(item => item.key === marked.key ? { ...item, markup } : item));
+            setMarking(null);
+          }}
+        />
       )}
     </div>
   );
