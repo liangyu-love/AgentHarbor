@@ -62,12 +62,12 @@ struct Entry {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TerminalProxyStatus {
-    supported: bool,
-    enabled: bool,
-    applied: bool,
-    url: Option<String>,
-    no_proxy: String,
-    recovery_required: bool,
+    pub(crate) supported: bool,
+    pub(crate) enabled: bool,
+    pub(crate) applied: bool,
+    pub(crate) url: Option<String>,
+    pub(crate) no_proxy: String,
+    pub(crate) recovery_required: bool,
     conflicts: Vec<String>,
     preserved_variables: Vec<String>,
     notification_sent: bool,

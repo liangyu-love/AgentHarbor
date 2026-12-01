@@ -36,14 +36,14 @@ fn paths(repo: &State<'_, Mutex<Repository>>) -> Result<CodexPaths, String> {
         .clone())
 }
 
-fn manager(paths: &CodexPaths) -> ConfigManager {
+pub(crate) fn manager(paths: &CodexPaths) -> ConfigManager {
     ConfigManager::new(&paths.app_data_dir, ClientPaths::discover())
         .with_official_home(&paths.codex_home)
 }
 
 /// The manager for writing or checking direct configurations, which follow
 /// the app proxy setting and the terminal proxy.
-fn configuring(paths: &CodexPaths) -> ConfigManager {
+pub(crate) fn configuring(paths: &CodexPaths) -> ConfigManager {
     let proxy = crate::core::newapi::proxy_from_settings(&paths.settings_path);
     let system = proxy.mode == ApiProxyMode::System
         && !crate::platform::proxy::detect_system_proxy_candidates().is_empty();
@@ -232,4 +232,27 @@ mod tests {
 
         assert!(matches!(result, Err(error) if error == "write failed"));
     }
+}
+
+/// Applies `request` as the dialog would, without the preview step: for the
+/// tray, which applies a configuration the user already chose once.
+pub(crate) async fn apply_request(paths: &CodexPaths, request: &ConfigRequest) -> Result<ConfigApplied, String> {
+    let _guard = routing_runtime::mutation_guard().await;
+    if request.needs_router() {
+        routing_runtime::ensure_available(paths).await?;
+    }
+    let result = router::load_store(paths).and_then(|store| {
+        let manager = configuring(paths);
+        let preview = manager.preview_with_conflicts(&store, request, false)?;
+        manager.apply_with_conflicts(&store, request, &preview.revision, false)
+    });
+    attach_reconcile_warning(result, routing_runtime::reconcile(paths).await)
+}
+
+/// Restores a client's own configuration, refusing when the user edited
+/// what AgentHarbor wrote: the page then offers the choice.
+pub(crate) async fn restore_target(paths: &CodexPaths, target_id: TargetId) -> Result<ConfigApplied, String> {
+    let _guard = routing_runtime::mutation_guard().await;
+    let result = manager(paths).restore_confirmed(target_id, false);
+    attach_reconcile_warning(result, routing_runtime::reconcile(paths).await)
 }

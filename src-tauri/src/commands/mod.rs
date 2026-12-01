@@ -22,6 +22,7 @@ pub mod system;
 pub mod targets;
 pub mod thread_recovery;
 pub mod threads;
+pub mod tray_clients;
 pub mod tray_menu;
 pub mod usage;
 

@@ -3414,6 +3414,7 @@
       "title": "Start at sign-in",
       "description": "Starts in the background when you sign in, showing only the tray icon; the local router and auto-switch are ready right away.",
       "blocked": "Turned off in Task Manager's Startup apps. Turning it on here turns it on there too.",
+      "blockedMac": "Turned off or waiting for approval in System Settings › Login Items. Turning it on here opens that page so you can allow AgentHarbor.",
       "failed": "Couldn't change start at sign-in",
       "errors": {
         "write": "Couldn't write the startup entry. Check permissions and try again."

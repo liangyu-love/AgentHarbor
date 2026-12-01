@@ -104,6 +104,19 @@ fn first_claude_apply_reopens_without_a_false_conflict() {
 }
 
 #[test]
+fn a_restored_client_keeps_its_setup_for_the_tray_to_apply_again() {
+    let (_temp, manager, store, request) = fixture();
+    assert!(manager.last_request(request.target_id).is_none());
+    apply(&manager, &store, &request);
+    manager.restore(request.target_id).unwrap();
+    let last = manager.last_request(request.target_id).expect("remembered");
+    assert_eq!((last.provider_id.as_str(), last.model.as_str()), ("test-relay", "claude-test"));
+    assert!(manager.last_request(TargetId::OpenCode).is_none());
+    apply(&manager, &store, &last);
+    assert!(manager.list()[0].configured);
+}
+
+#[test]
 fn claude_preserves_settings_and_restores_exact_original() {
     let (_temp, manager, store, request) = fixture();
     let original = "{\n  \"permissions\": {\"allow\": [\"Read\"]}, \"env\": {\"ANTHROPIC_API_KEY\": \"existing-secret\", \"CUSTOM\": \"kept\"}\n}";

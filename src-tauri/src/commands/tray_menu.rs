@@ -1,5 +1,5 @@
 //! The tray menu: what AgentHarbor is doing, quick ways into the window,
-//! Cursor's injection and the app's own switches. Texts follow the interface
+//! the clients it connects (see `tray_clients`) and the app's own switches. Texts follow the interface
 //! language. The status lines and check marks are refreshed in place when the
 //! pointer reaches the icon, so the menu is current by the time it opens;
 //! today's usage is counted off the main thread and at most once a minute.
@@ -10,7 +10,8 @@ use crate::platform::paths::CodexPaths;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::menu::{CheckMenuItem, IconMenuItem, Menu, MenuBuilder, MenuItem, NativeIcon, SubmenuBuilder};
+use super::tray_clients::{self, Client, ClientState, Outcome};
+use tauri::menu::{CheckMenuItem, IconMenuItem, Menu, MenuBuilder, MenuItem, NativeIcon, Submenu, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, Manager, Wry};
 use tauri_plugin_notification::NotificationExt;
 
@@ -23,8 +24,7 @@ const CPU_ID: &str = "tray_cpu";
 const TITLE_PREFIX: &str = "tray_title:";
 const OPEN_MAIN_ID: &str = "tray_open_main";
 const NAVIGATE_PREFIX: &str = "tray_navigate:";
-const CURSOR_IDE_ID: &str = "tray_cursor_ide";
-const CURSOR_CLI_ID: &str = "tray_cursor_cli";
+const CLIENT_PREFIX: &str = "tray_client:";
 const AUTOSTART_ID: &str = "tray_autostart";
 const CHECK_UPDATE_ID: &str = "tray_check_update";
 const OPEN_DATA_ID: &str = "tray_open_data";
@@ -40,7 +40,7 @@ const SWITCHED_EVENT: &str = "tray-switched";
 
 #[derive(Clone, serde::Serialize)]
 struct Switched {
-    /// `"cursor"` or `"autostart"`.
+    /// `"cursor"`, `"client"`, `"terminalProxy"` or `"autostart"`.
     switch: &'static str,
     /// The i18n key of a switch that did not change.
     error: Option<String>,
@@ -50,7 +50,7 @@ fn switched(app: &AppHandle, switch: &'static str, result: Result<(), String>) {
     let error = result.err();
     if error.is_some() {
         // The page explains what is missing, such as the certificate's trust.
-        navigate(app, if switch == "cursor" { CURSOR_PAGE } else { "settings" });
+        navigate(app, if matches!(switch, "cursor" | "client") { CLIENTS_PAGE } else { "settings" });
     }
     let _ = app.emit(SWITCHED_EVENT, Switched { switch, error });
 }
@@ -64,8 +64,8 @@ const PAGES: [(&str, &str, &str); 6] = [
     ("relays", "中转模型", "Relay models"),
     ("settings", "系统设置", "Settings"),
 ];
-/// Where Cursor's injection is set up, and its errors explained.
-const CURSOR_PAGE: &str = "newapi";
+/// Where clients and Cursor are set up, and their errors explained.
+const CLIENTS_PAGE: &str = tray_clients::CLIENTS_PAGE;
 const USAGE_TTL: Duration = Duration::from_secs(60);
 
 fn english() -> bool {
@@ -87,12 +87,16 @@ struct Items {
     usage: MenuItem<Wry>,
     memory: MenuItem<Wry>,
     cpu: MenuItem<Wry>,
-    ide: CheckMenuItem<Wry>,
-    cli: Option<CheckMenuItem<Wry>>,
+    clients: Submenu<Wry>,
+    client_items: Vec<(Client, CheckMenuItem<Wry>)>,
     autostart: Option<CheckMenuItem<Wry>>,
 }
 
 static ITEMS: Mutex<Option<Items>> = Mutex::new(None);
+
+/// The clients as last read; `None` until the first read finishes.
+static CLIENTS: Mutex<Option<Vec<ClientState>>> = Mutex::new(None);
+static READING_CLIENTS: AtomicBool = AtomicBool::new(false);
 
 /// Today's request count and cost, with when it was counted.
 static USAGE: Mutex<Option<(Instant, u64, u64)>> = Mutex::new(None);
@@ -226,10 +230,40 @@ fn today_cost() -> Option<f64> {
     Some(relay_usage::micros_to_usd(counted.2))
 }
 
-fn cursor_flags(app: &AppHandle) -> (bool, bool) {
-    paths(app)
-        .map(|paths| cursor_inject::load(&paths.app_data_dir))
-        .map_or((false, false), |settings| (settings.ide, settings.cli))
+fn cached_clients() -> Option<Vec<ClientState>> {
+    CLIENTS.lock().ok().and_then(|clients| clients.clone())
+}
+
+/// Reads the clients again off the main thread, then updates the submenu in
+/// place, or builds the menu again when a client appeared or went away.
+fn read_clients(app: &AppHandle) {
+    if READING_CLIENTS.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let states = paths(&app).map(|paths| tray_clients::collect(&paths, english())).unwrap_or_default();
+        let listed = |states: &[ClientState]| states.iter().map(|state| state.client).collect::<Vec<_>>();
+        let changed = CLIENTS
+            .lock()
+            .map(|mut clients| {
+                let changed = clients.as_deref().is_none_or(|old| listed(old) != listed(&states));
+                *clients = Some(states);
+                changed
+            })
+            .unwrap_or(false);
+        READING_CLIENTS.store(false, Ordering::Release);
+        if changed {
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || rebuild_tray_menu(&handle));
+        } else {
+            update_items(&app);
+        }
+    });
+}
+
+fn autostart_on(status: &autostart::AutostartStatus) -> bool {
+    status.enabled && !status.blocked
 }
 
 pub fn create_tray_menu(app: &AppHandle) -> Result<Menu<Wry>, String> {
@@ -253,15 +287,37 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     }
     let pages = pages.build()?;
 
-    let (ide_on, cli_on) = cursor_flags(app);
-    let ide = CheckMenuItem::with_id(app, CURSOR_IDE_ID, pick("Cursor IDE 注入", "Cursor IDE injection"), true, ide_on, None::<&str>)?;
-    let cli = cursor_inject::cli::supported()
-        .then(|| CheckMenuItem::with_id(app, CURSOR_CLI_ID, pick("cursor-agent CLI 注入", "cursor-agent CLI injection"), true, cli_on, None::<&str>))
-        .transpose()?;
+    let states = cached_clients();
+    if states.is_none() {
+        read_clients(app);
+    }
+    let states = states.unwrap_or_default();
+    let mut client_menu = SubmenuBuilder::new(app, tray_clients::title(&states, english()));
+    let mut client_items = Vec::new();
+    for state in &states {
+        if state.client == Client::TerminalProxy && !client_items.is_empty() {
+            client_menu = client_menu.separator();
+        }
+        let item = CheckMenuItem::with_id(app, format!("{CLIENT_PREFIX}{}", state.client.key()), state.label(), true, state.on, None::<&str>)?;
+        client_menu = client_menu.item(&item);
+        client_items.push((state.client, item));
+    }
+    if client_items.is_empty() {
+        let reading = pick("正在查找客户端…", "Looking for clients…");
+        client_menu = client_menu.item(&MenuItem::with_id(app, "tray_clients_reading", reading, false, None::<&str>)?);
+    }
+    client_menu = client_menu.separator().item(&MenuItem::with_id(
+        app,
+        format!("{NAVIGATE_PREFIX}{CLIENTS_PAGE}"),
+        pick("管理客户端…", "Manage clients…"),
+        true,
+        None::<&str>,
+    )?);
+    let clients = client_menu.build()?;
     let startup = autostart::status();
     let autostart = startup
         .supported
-        .then(|| CheckMenuItem::with_id(app, AUTOSTART_ID, pick("开机自启", "Start at sign-in"), true, startup.enabled, None::<&str>))
+        .then(|| CheckMenuItem::with_id(app, AUTOSTART_ID, pick("开机自启", "Start at sign-in"), true, autostart_on(&startup), None::<&str>))
         .transpose()?;
     let check_update = MenuItem::with_id(app, CHECK_UPDATE_ID, pick("检查更新", "Check for updates"), true, None::<&str>)?;
     let open_data = MenuItem::with_id(app, OPEN_DATA_ID, pick("打开数据目录", "Open data folder"), true, None::<&str>)?;
@@ -277,11 +333,8 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&open)
         .item(&pages)
         .separator()
-        .item(&ide);
-    if let Some(cli) = &cli {
-        menu = menu.item(cli);
-    }
-    menu = menu.separator();
+        .item(&clients)
+        .separator();
     // Only macOS shows text beside a tray icon.
     if mac {
         let parts = title_parts(app);
@@ -302,7 +355,7 @@ fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     }
     let menu = menu.separator().item(&quit).build()?;
     if let Ok(mut items) = ITEMS.lock() {
-        *items = Some(Items { router, usage, memory, cpu, ide, cli, autostart });
+        *items = Some(Items { router, usage, memory, cpu, clients, client_items, autostart });
     }
     Ok(menu)
 }
@@ -321,6 +374,7 @@ pub fn rebuild_tray_menu(app: &AppHandle) {
 /// today's usage again once the last count is a minute old.
 pub fn refresh_tray_menu(app: &AppHandle) {
     count_usage_if_stale(app);
+    read_clients(app);
     update_items(app);
 }
 
@@ -370,7 +424,7 @@ pub fn spawn_refresher(app: &AppHandle) {
 }
 
 fn update_items(app: &AppHandle) {
-    let (ide_on, cli_on) = cursor_flags(app);
+    let states = cached_clients().unwrap_or_default();
     let startup = autostart::status();
     // Off the main thread each setter waits for the main thread to run it, and
     // the main thread takes this lock to build or refresh the menu: holding it
@@ -385,12 +439,15 @@ fn update_items(app: &AppHandle) {
     let _ = items.usage.set_text(usage_text());
     let _ = items.memory.set_text(memory_text());
     let _ = items.cpu.set_text(cpu_text(cpu));
-    let _ = items.ide.set_checked(ide_on);
-    if let Some(cli) = &items.cli {
-        let _ = cli.set_checked(cli_on);
+    let _ = items.clients.set_text(tray_clients::title(&states, english()));
+    for (client, item) in &items.client_items {
+        if let Some(state) = states.iter().find(|state| state.client == *client) {
+            let _ = item.set_text(state.label());
+            let _ = item.set_checked(state.on);
+        }
     }
     if let Some(autostart) = &items.autostart {
-        let _ = autostart.set_checked(startup.enabled);
+        let _ = autostart.set_checked(autostart_on(&startup));
     }
     if cfg!(target_os = "macos") {
         if let Some(tray) = app.tray_by_id(TRAY_ID) {
@@ -458,12 +515,35 @@ fn switch_cursor(app: &AppHandle, ide: bool) {
             );
         }
         switched(&app, "cursor", result);
-        update_items(&app);
+        read_clients(&app);
     });
 }
 
+/// Connects or restores a client, or turns the terminal proxy over.
+fn switch_client(app: &AppHandle, client: Client) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let Some(paths) = paths(&app) else {
+            return;
+        };
+        let switch = if client == Client::TerminalProxy { "terminalProxy" } else { "client" };
+        match tray_clients::toggle(&paths, client, english()).await {
+            Ok(Outcome::Done(message)) => {
+                notify(&app, &message);
+                switched(&app, switch, Ok(()));
+            }
+            Ok(Outcome::Choose(route)) => navigate(&app, route),
+            Err(error) => switched(&app, switch, Err(error)),
+        }
+        read_clients(&app);
+    });
+}
+
+/// A login item turned off in System Settings comes back only there, which
+/// turning it on opens.
 fn switch_autostart(app: &AppHandle) {
-    let enabled = !autostart::status().enabled;
+    let startup = autostart::status();
+    let enabled = startup.blocked || !startup.enabled;
     switched(app, "autostart", autostart::set(enabled).map(drop));
     update_items(app);
 }
@@ -477,12 +557,18 @@ pub fn handle_tray_menu_event(app: &AppHandle, event_id: &str) {
         toggle_title_part(app, part);
         return;
     }
+    if let Some(client) = event_id.strip_prefix(CLIENT_PREFIX).and_then(Client::from_key) {
+        match client {
+            Client::CursorIde => switch_cursor(app, true),
+            Client::CursorCli => switch_cursor(app, false),
+            _ => switch_client(app, client),
+        }
+        return;
+    }
     match event_id {
         OPEN_MAIN_ID => {
             let _ = super::hotspot::focus_main_window(app.clone());
         }
-        CURSOR_IDE_ID => switch_cursor(app, true),
-        CURSOR_CLI_ID => switch_cursor(app, false),
         AUTOSTART_ID => switch_autostart(app),
         CHECK_UPDATE_ID => {
             let _ = super::hotspot::focus_main_window(app.clone());
@@ -512,7 +598,7 @@ mod tests {
         for (route, _, _) in PAGES {
             assert!(routes.contains(&format!("\"{route}\"")), "{route}");
         }
-        assert!(PAGES.iter().any(|(route, _, _)| *route == CURSOR_PAGE));
+        assert!(PAGES.iter().any(|(route, _, _)| *route == CLIENTS_PAGE));
     }
 
     #[test]

@@ -23,10 +23,13 @@ export async function testAutostart({ page, reset }) {
 
   await mount({ autostartPatch: { enabled: true, blocked: true } });
   assert.equal(await (await toggle()).getAttribute("aria-checked"), "false", "a startup entry Task Manager turned off is off");
-  await page.getByText(await t("settings.autostart.blocked")).waitFor();
+  // macOS names System Settings' Login Items instead of Task Manager.
+  const mac = await page.evaluate(() => /mac/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent));
+  const blocked = await t(mac ? "settings.autostart.blockedMac" : "settings.autostart.blocked");
+  await page.getByText(blocked).waitFor();
   await (await toggle()).click();
   await page.locator('[data-autostart="on"]').waitFor();
-  await eventually(async () => assert.equal(await page.getByText(await t("settings.autostart.blocked")).count(), 0));
+  await eventually(async () => assert.equal(await page.getByText(blocked).count(), 0));
   console.log("PASS a startup entry turned off in Task Manager says so and turns on again from here");
 
   await mount({ autostartFailure: true });

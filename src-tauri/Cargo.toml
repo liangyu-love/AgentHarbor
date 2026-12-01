@@ -94,5 +94,7 @@ windows-sys = { version = "0.59", features = ["Win32_System_Diagnostics_ToolHelp
 # Memory statistics and per-process usage (Mach and libproc calls).
 libc = "0.2"
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSThread", "NSGeometry", "NSValue", "NSArray", "NSString", "NSNotification", "NSOperation", "NSBundle"] }
+objc2-foundation = { version = "0.3", features = ["NSThread", "NSGeometry", "NSValue", "NSArray", "NSString", "NSNotification", "NSOperation", "NSBundle", "NSAppleEventManager", "NSAppleEventDescriptor"] }
+# Start at sign-in as a login item (macOS 13+).
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 objc2-app-kit = { version = "0.3", features = ["NSScreen", "NSWindow", "NSRunningApplication", "NSApplication", "NSWorkspace", "NSEvent", "NSColor"] }

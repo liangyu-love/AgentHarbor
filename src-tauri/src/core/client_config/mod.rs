@@ -574,6 +574,33 @@ impl ConfigManager {
         })
     }
 
+    fn last_path(&self) -> PathBuf {
+        self.data_dir.join("last-requests.dat")
+    }
+
+    fn last_requests(&self) -> Vec<ConfigRequest> {
+        secret_file::read(&self.last_path())
+            .ok()
+            .flatten()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default()
+    }
+
+    /// What `id` was configured with before it was last restored, so the
+    /// tray can apply it again without the dialog.
+    pub fn last_request(&self, id: TargetId) -> Option<ConfigRequest> {
+        self.last_requests().into_iter().find(|request| request.target_id == id)
+    }
+
+    fn remember_last(&self, request: ConfigRequest) -> Result<(), String> {
+        static LOCK: Mutex<()> = Mutex::new(());
+        let _guard = LOCK.lock().map_err(|_| "clients.errors.storage")?;
+        let mut last = self.last_requests();
+        last.retain(|entry| entry.target_id != request.target_id);
+        last.push(request);
+        secret_file::write(&self.last_path(), &serde_json::to_vec(&last).map_err(|_| "clients.errors.storage")?)
+    }
+
     fn parked_path(&self) -> PathBuf {
         self.data_dir.join("router-resume.dat")
     }
@@ -767,11 +794,19 @@ impl ConfigManager {
     ) -> Result<ConfigApplied, String> {
         // Restoring by hand means the client should not come back on its own.
         let _ = self.park(id, None);
-        if id == TargetId::Harness {
+        let request = self.stored_request(id).ok().flatten();
+        let restored = if id == TargetId::Harness {
             let _guard = WRITE_LOCK.get_or_init(|| Mutex::new(())).lock().map_err(|_| "clients.errors.storage")?;
-            return self.harness_restore(replace_conflicts);
+            self.harness_restore(replace_conflicts)
+        } else {
+            self.restore_with(id, if replace_conflicts { ConflictPolicy::Replace } else { ConflictPolicy::Refuse })
+        };
+        if let (Ok(_), Some(request)) = (&restored, request) {
+            if let Err(error) = self.remember_last(request) {
+                log::warn!("remembering the restored client configuration failed: {error}");
+            }
         }
-        self.restore_with(id, if replace_conflicts { ConflictPolicy::Replace } else { ConflictPolicy::Refuse })
+        restored
     }
 
     fn restore_with(&self, id: TargetId, policy: ConflictPolicy) -> Result<ConfigApplied, String> {

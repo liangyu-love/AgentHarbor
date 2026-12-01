@@ -16,6 +16,10 @@ pub struct AutostartStatus {
 
 /// Whether this process was started by the system at sign-in.
 pub fn launched_at_sign_in() -> bool {
+    #[cfg(target_os = "macos")]
+    if imp::launched_as_login_item() {
+        return true;
+    }
     std::env::args().skip(1).any(|arg| arg == ARG)
 }
 
@@ -154,52 +158,154 @@ mod imp {
 
 #[cfg(target_os = "macos")]
 mod imp {
+    //! A login item through `SMAppService` on macOS 13 and later: it shows by
+    //! name under System Settings › General › Login Items, and the app sees
+    //! when the user turns it off there. Older systems keep a LaunchAgent,
+    //! and one written by an earlier version moves to the login item.
     use super::*;
-    use std::path::PathBuf;
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyClass, AnyObject};
+    use objc2::msg_send;
+    use objc2_service_management::{SMAppService, SMAppServiceStatus};
+    use std::sync::OnceLock;
 
-    const LABEL: &str = "dev.agentharbor.desktop.autostart";
-
-    fn plist() -> Option<PathBuf> {
-        Some(dirs::home_dir()?.join("Library/LaunchAgents").join(format!("{LABEL}.plist")))
-    }
-
-    fn escape(text: &str) -> String {
-        text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-    }
-
-    fn contents(exe: &Path) -> String {
-        format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key>\n  <string>{LABEL}</string>\n  <key>ProgramArguments</key>\n  <array>\n    <string>{}</string>\n    <string>{ARG}</string>\n  </array>\n  <key>RunAtLoad</key>\n  <true/>\n</dict>\n</plist>\n",
-            escape(&exe.display().to_string())
-        )
+    fn service() -> Option<Retained<SMAppService>> {
+        AnyClass::get(c"SMAppService")?;
+        Some(unsafe { SMAppService::mainAppService() })
     }
 
     pub fn status() -> AutostartStatus {
+        let Some(service) = service() else {
+            return launch_agent::status();
+        };
+        if launch_agent::exists() {
+            // Not moved yet: it still starts the app at sign-in.
+            return AutostartStatus { supported: true, enabled: true, blocked: false };
+        }
+        status_of(unsafe { service.status() })
+    }
+
+    pub(super) fn status_of(status: SMAppServiceStatus) -> AutostartStatus {
         AutostartStatus {
             supported: true,
-            enabled: plist().is_some_and(|path| path.is_file()),
-            blocked: false,
+            enabled: status == SMAppServiceStatus::Enabled || status == SMAppServiceStatus::RequiresApproval,
+            blocked: status == SMAppServiceStatus::RequiresApproval,
         }
     }
 
     pub fn set(enabled: bool, exe: &Path) -> Result<(), String> {
-        let path = plist().ok_or("settings.autostart.errors.write")?;
-        if !enabled {
-            return match std::fs::remove_file(&path) {
-                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                    Err("settings.autostart.errors.write".into())
+        let Some(service) = service() else {
+            return launch_agent::set(enabled, exe);
+        };
+        let error = |_| "settings.autostart.errors.write".to_owned();
+        if enabled {
+            unsafe { service.registerAndReturnError() }.or_else(|failure| {
+                // Turned off in System Settings: only the user can allow it again there.
+                if unsafe { service.status() } == SMAppServiceStatus::RequiresApproval {
+                    Ok(())
+                } else {
+                    log::warn!("login item registration failed: {failure:?}");
+                    Err(failure)
                 }
-                _ => Ok(()),
-            };
+            }).map_err(error)?;
+            if unsafe { service.status() } == SMAppServiceStatus::RequiresApproval {
+                unsafe { SMAppService::openSystemSettingsLoginItems() };
+            }
+        } else if unsafe { service.status() } != SMAppServiceStatus::NotRegistered {
+            unsafe { service.unregisterAndReturnError() }.map_err(error)?;
         }
-        crate::core::storage::write_atomic(&path, contents(exe).as_bytes())
-            .map_err(|_| "settings.autostart.errors.write".into())
+        launch_agent::set(false, exe)
     }
 
     pub fn refresh(exe: &Path) {
-        if let Some(path) = plist().filter(|path| path.is_file()) {
-            if std::fs::read_to_string(&path).ok().as_deref() != Some(contents(exe).as_str()) {
-                let _ = crate::core::storage::write_atomic(&path, contents(exe).as_bytes());
+        match service() {
+            Some(service) if launch_agent::exists() => {
+                if unsafe { service.registerAndReturnError() }.is_ok() {
+                    let _ = launch_agent::set(false, exe);
+                }
+            }
+            Some(_) => {}
+            None => launch_agent::refresh(exe),
+        }
+    }
+
+    /// `kAEOpenApplication`'s `keyAEPropData` says `keyAELaunchedAsLogInItem`
+    /// when macOS opens a login item. Read once, while the launch event is
+    /// still the current one (the app's setup).
+    pub fn launched_as_login_item() -> bool {
+        static LOGIN_ITEM: OnceLock<bool> = OnceLock::new();
+        *LOGIN_ITEM.get_or_init(|| {
+            const KEY_AE_PROP_DATA: u32 = u32::from_be_bytes(*b"prdt");
+            const KEY_AE_LAUNCHED_AS_LOG_IN_ITEM: u32 = u32::from_be_bytes(*b"lgit");
+            let Some(class) = AnyClass::get(c"NSAppleEventManager") else {
+                return false;
+            };
+            unsafe {
+                let manager: Option<Retained<AnyObject>> = msg_send![class, sharedAppleEventManager];
+                let Some(manager) = manager else { return false };
+                let event: Option<Retained<AnyObject>> = msg_send![&*manager, currentAppleEvent];
+                let Some(event) = event else { return false };
+                let data: Option<Retained<AnyObject>> = msg_send![&*event, paramDescriptorForKeyword: KEY_AE_PROP_DATA];
+                let Some(data) = data else { return false };
+                let code: u32 = msg_send![&*data, enumCodeValue];
+                code == KEY_AE_LAUNCHED_AS_LOG_IN_ITEM
+            }
+        })
+    }
+
+    /// The LaunchAgent of macOS 12 and of earlier versions of the app.
+    pub(super) mod launch_agent {
+        use super::super::*;
+        use std::path::PathBuf;
+
+        const LABEL: &str = "dev.agentharbor.desktop.autostart";
+
+        fn plist() -> Option<PathBuf> {
+            Some(dirs::home_dir()?.join("Library/LaunchAgents").join(format!("{LABEL}.plist")))
+        }
+
+        fn escape(text: &str) -> String {
+            text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+        }
+
+        fn contents(exe: &Path) -> String {
+            format!(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key>\n  <string>{LABEL}</string>\n  <key>ProgramArguments</key>\n  <array>\n    <string>{}</string>\n    <string>{ARG}</string>\n  </array>\n  <key>RunAtLoad</key>\n  <true/>\n</dict>\n</plist>\n",
+                escape(&exe.display().to_string())
+            )
+        }
+
+        pub fn exists() -> bool {
+            plist().is_some_and(|path| path.is_file())
+        }
+
+        pub fn status() -> AutostartStatus {
+            AutostartStatus {
+                supported: true,
+                enabled: exists(),
+                blocked: false,
+            }
+        }
+
+        pub fn set(enabled: bool, exe: &Path) -> Result<(), String> {
+            let path = plist().ok_or("settings.autostart.errors.write")?;
+            if !enabled {
+                return match std::fs::remove_file(&path) {
+                    Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                        Err("settings.autostart.errors.write".into())
+                    }
+                    _ => Ok(()),
+                };
+            }
+            crate::core::storage::write_atomic(&path, contents(exe).as_bytes())
+                .map_err(|_| "settings.autostart.errors.write".into())
+        }
+
+        pub fn refresh(exe: &Path) {
+            if let Some(path) = plist().filter(|path| path.is_file()) {
+                if std::fs::read_to_string(&path).ok().as_deref() != Some(contents(exe).as_str()) {
+                    let _ = crate::core::storage::write_atomic(&path, contents(exe).as_bytes());
+                }
             }
         }
     }
@@ -253,5 +359,21 @@ mod imp {
                 let _ = crate::core::storage::write_atomic(&path, contents(exe).as_bytes());
             }
         }
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod macos_tests {
+    use super::imp::status_of;
+    use super::AutostartStatus;
+    use objc2_service_management::SMAppServiceStatus;
+
+    #[test]
+    fn a_login_item_turned_off_in_system_settings_shows_as_blocked() {
+        let status = |enabled, blocked| AutostartStatus { supported: true, enabled, blocked };
+        assert_eq!(status_of(SMAppServiceStatus::Enabled), status(true, false));
+        assert_eq!(status_of(SMAppServiceStatus::RequiresApproval), status(true, true));
+        assert_eq!(status_of(SMAppServiceStatus::NotRegistered), status(false, false));
+        assert_eq!(status_of(SMAppServiceStatus::NotFound), status(false, false));
     }
 }

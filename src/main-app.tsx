@@ -422,6 +422,17 @@ function useAccountsChangedListener() {
 }
 
 /** What the tray asks of the window: a page, an update check, or news of a switch it flipped. */
+type TraySwitch = "cursor" | "client" | "terminalProxy" | "autostart";
+
+/** What a switch flipped from the tray changes, and how its failure is titled. */
+const TRAY_SWITCHES: Record<TraySwitch, { queries: readonly (readonly string[])[]; failed: string }> = {
+  cursor: { queries: [queryKeys.cursorStatus], failed: "cursor.failed" },
+  // Direct clients follow the terminal proxy, so both lists change together.
+  client: { queries: [queryKeys.clientConfigs, queryKeys.providers], failed: "common.error" },
+  terminalProxy: { queries: [queryKeys.terminalProxy, queryKeys.clientConfigs], failed: "common.error" },
+  autostart: { queries: [queryKeys.autostart], failed: "settings.autostart.failed" },
+};
+
 function useTrayRequests(navigate: (route: Route) => void, checkForUpdate: () => Promise<UpdateCheckResult>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -433,12 +444,12 @@ function useTrayRequests(navigate: (route: Route) => void, checkForUpdate: () =>
       listen("tray-check-update", () => {
         void checkForUpdate().catch(() => "error" as const).then(result => announceUpdateCheck(t, result));
       }),
-      listen<{ switch: "cursor" | "autostart"; error: string | null }>("tray-switched", ({ payload }) => {
-        const cursor = payload.switch === "cursor";
-        void queryClient.invalidateQueries({ queryKey: cursor ? queryKeys.cursorStatus : queryKeys.autostart });
+      listen<{ switch: TraySwitch; error: string | null }>("tray-switched", ({ payload }) => {
+        const switched = TRAY_SWITCHES[payload.switch] ?? TRAY_SWITCHES.client;
+        for (const queryKey of switched.queries) void queryClient.invalidateQueries({ queryKey });
         if (payload.error) {
           toast({
-            title: t(cursor ? "cursor.failed" : "settings.autostart.failed"),
+            title: t(switched.failed),
             description: formatInvokeError(payload.error),
             variant: "destructive",
           });
