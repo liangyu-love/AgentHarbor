@@ -126,7 +126,8 @@ impl ClientAdapter for Grok {
         TargetId::Grok
     }
     fn name(&self) -> &'static str {
-        "Grok Build"
+        // The terminal tool; the desktop app (formerly Cursor) is Grok Build too.
+        "Grok Build CLI"
     }
     fn protocols(&self) -> &'static [ModelProtocol] {
         &[

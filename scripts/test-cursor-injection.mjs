@@ -125,7 +125,7 @@ export async function testCursorInjection({ page, reset, captureDir }) {
   await eventually(async () => assert.equal(await page.locator('[data-orbit-link="cursor"]').getAttribute("data-state"), "routed",
     "the CLI keeps Cursor connected after the IDE let go"));
   await page.locator(".overview-system-toggle").click();
-  const files = page.getByRole("list", { name: await tr("workspace.keyFiles", { name: "Cursor" }) });
+  const files = page.getByRole("list", { name: await tr("workspace.keyFiles", { name: await tr("cursor.ide") }) });
   await files.waitFor();
   assert.deepEqual(await files.locator("li").evaluateAll(items => items.map(item => item.getAttribute("data-file"))),
     ["settings", "cliConfig", "certificate", "conversations"]);

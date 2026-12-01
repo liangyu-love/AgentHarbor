@@ -10,7 +10,7 @@ export async function testGrokIntegration({ page, reset, captureDir }) {
   await page.evaluate(() => {
     const review = window.review;
     review.providerFixtures = [review.getState().providers[0]];
-    review.clientStatusFixtures = [{ targetId: "grok", name: "Grok Build", path: "C:/synthetic/.grok/config.toml",
+    review.clientStatusFixtures = [{ targetId: "grok", name: "Grok Build CLI", path: "C:/synthetic/.grok/config.toml",
       protocols: ["responses", "chatCompletions", "anthropicMessages"], configured: false, conflict: false, conflictFields: [],
       error: null, providerId: null, model: null, request: null }];
     review.aggregateModels = [];
@@ -53,7 +53,7 @@ export async function testGrokIntegration({ page, reset, captureDir }) {
   await eventually(async () => assert.equal(await page.locator('[data-orbit-link="grok"]').getAttribute("data-state"), "routed"));
   assert.match(await orbit.locator("textPath").textContent(), /GROK/);
   await page.locator(".overview-system-toggle").click();
-  const files = page.getByRole("list", { name: await page.evaluate(() => window.review.t("workspace.keyFiles", { name: "Grok Build" })) });
+  const files = page.getByRole("list", { name: await page.evaluate(() => window.review.t("workspace.keyFiles", { name: "Grok Build CLI" })) });
   await files.waitFor();
   assert.deepEqual(await files.locator("li").evaluateAll(items => items.map(item => item.getAttribute("data-file"))),
     ["config", "auth", "sessions"]);

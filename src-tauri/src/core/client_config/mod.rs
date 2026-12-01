@@ -1593,3 +1593,8 @@ fn redact(value: &mut Value) {
         _ => {}
     }
 }
+
+/// What `exe --version` prints, given two seconds to answer.
+pub(crate) fn version_output(exe: &Path) -> Option<String> {
+    version::run_with_timeout(&mut std::process::Command::new(exe))
+}

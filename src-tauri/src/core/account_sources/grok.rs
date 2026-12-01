@@ -54,7 +54,31 @@ pub fn executable() -> Option<PathBuf> {
             .contains("/.grok/")
     };
     cli::find(&["grok"], &own, installed)
-        .or_else(|| cli::find(&["grok"], &[], |path| installed(path) || path.starts_with(home.join(".local"))))
+        .or_else(|| cli::find(&["grok"], &[], |path| installed(path) || path.starts_with(home.join(".local")) || answers_as_grok_build(path)))
+}
+
+/// A `grok` put on PATH by hand (a tools folder, an external drive) counts
+/// when it answers `--version` the way Grok Build does: `grok 1.0.92 (b06756f)`.
+/// Asked once per path, since another program may share the name.
+fn answers_as_grok_build(path: &Path) -> bool {
+    static ASKED: std::sync::Mutex<Vec<(PathBuf, bool)>> = std::sync::Mutex::new(Vec::new());
+    if let Some(known) = ASKED.lock().ok().and_then(|asked| asked.iter().find(|(seen, _)| seen == path).map(|(_, ok)| *ok)) {
+        return known;
+    }
+    let ok = crate::core::client_config::version_output(path).is_some_and(|text| is_grok_build_version(&text));
+    if let Ok(mut asked) = ASKED.lock() {
+        asked.push((path.to_path_buf(), ok));
+    }
+    ok
+}
+
+fn is_grok_build_version(text: &str) -> bool {
+    let mut words = text.trim().split_whitespace();
+    words.next() == Some("grok")
+        && words.next().is_some_and(|version| {
+            let parts: Vec<_> = version.split('.').collect();
+            parts.len() >= 2 && parts.iter().all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+        })
 }
 
 /// Where the homes of the accounts signed in here live.
@@ -692,6 +716,16 @@ pub fn explain(status: u16, body: &[u8]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_grok_on_path_counts_only_when_it_answers_like_grok_build() {
+        assert!(is_grok_build_version("grok 1.0.92 (b06756fd6256)\n"));
+        assert!(is_grok_build_version("grok 2.1"));
+        assert!(!is_grok_build_version("grok version 0.3"));
+        assert!(!is_grok_build_version("Grok log parser 1.2"));
+        assert!(!is_grok_build_version("grok 1.x"));
+        assert!(!is_grok_build_version(""));
+    }
 
     #[test]
     fn whole_numbers_lose_a_zero_fraction_and_nothing_else_changes() {

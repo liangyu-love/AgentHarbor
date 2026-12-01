@@ -11,10 +11,13 @@ pub struct Ticks {
     pub total: u64,
 }
 
-/// The share of time busy between two readings, 0 to 100.
+/// The share of time busy between two readings, 0 to 100; `None` when no
+/// time was counted between them, or the counters started over.
 pub fn busy_percent(before: Ticks, after: Ticks) -> Option<f64> {
     let total = after.total.checked_sub(before.total)?;
-    let busy = after.busy.checked_sub(before.busy)?;
+    // Under load the busy and idle counters are not read at one instant, so
+    // busy time can come out a few ticks behind: count that as none.
+    let busy = after.busy.saturating_sub(before.busy);
     (total > 0).then(|| (busy as f64 / total as f64 * 100.0).clamp(0.0, 100.0))
 }
 
@@ -31,7 +34,8 @@ pub fn usage() -> Option<f64> {
     match *last {
         Some((at, _, share)) if at.elapsed() < MIN_SPAN => share,
         previous => {
-            let share = previous.and_then(|(_, before, _)| busy_percent(before, now));
+            // A reading that gives no share keeps the last one shown.
+            let share = previous.and_then(|(_, before, shown)| busy_percent(before, now).or(shown));
             *last = Some((Instant::now(), now, share));
             share
         }
@@ -96,16 +100,23 @@ mod tests {
         let before = Ticks { busy: 100, total: 400 };
         assert_eq!(busy_percent(before, Ticks { busy: 150, total: 600 }), Some(25.0));
         assert_eq!(busy_percent(before, before), None, "no time passed");
-        assert_eq!(busy_percent(before, Ticks { busy: 50, total: 300 }), None, "counters went back");
+        assert_eq!(busy_percent(before, Ticks { busy: 50, total: 300 }), None, "counters started over");
+        assert_eq!(busy_percent(before, Ticks { busy: 98, total: 500 }), Some(0.0), "busy read a little behind");
     }
 
     #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn the_machine_reports_a_share_after_two_readings() {
         assert!(imp::ticks().is_some());
+        // A loaded machine (the whole suite running) can count no time in one
+        // short span; a few spans give it room.
         let _ = usage();
-        std::thread::sleep(MIN_SPAN + Duration::from_millis(100));
-        let share = usage().expect("a second reading gives a share");
+        let share = (0..5)
+            .find_map(|_| {
+                std::thread::sleep(MIN_SPAN + Duration::from_millis(100));
+                usage()
+            })
+            .expect("later readings give a share");
         assert!((0.0..=100.0).contains(&share), "{share}");
     }
 }

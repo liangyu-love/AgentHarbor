@@ -21,7 +21,7 @@ export async function testMcpLibrary({ page, reset, captureDir }) {
   assert.equal(await cell("filesystem", "pi").isDisabled(), true, "an agent that is not installed is locked");
   assert.equal(await cell("legacy-sse", "codex").getAttribute("data-state"), "unsupported");
   assert.equal(await cell("legacy-sse", "codex").isDisabled(), true, "Codex cannot take SSE");
-  await page.locator("[data-mcp-notes]").getByText(await tr("mcp.unmanaged", { app: "Cursor", count: 1, names: "cursor-only" }), { exact: true }).waitFor();
+  await page.locator("[data-mcp-notes]").getByText(await tr("mcp.unmanaged", { app: await tr("mcp.apps.cursor"), count: 1, names: "cursor-only" }), { exact: true }).waitFor();
   await capture("mcp-library-top.png");
   console.log("PASS the MCP matrix shows every agent's state and locks what an agent cannot hold");
 

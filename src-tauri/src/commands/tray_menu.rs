@@ -507,8 +507,8 @@ fn switch_cursor(app: &AppHandle, ide: bool) {
             notify(
                 &app,
                 match (ide, on) {
-                    (true, true) => pick("已写入 Cursor 设置，重启 Cursor 后生效", "Cursor's settings are written; restart Cursor to use them"),
-                    (true, false) => pick("已还原 Cursor 设置", "Cursor's settings are restored"),
+                    (true, true) => pick("已写入 Grok Build 设置，重启 Grok Build 后生效", "Grok Build's settings are written; restart Grok Build to use them"),
+                    (true, false) => pick("已还原 Grok Build 设置", "Grok Build's settings are restored"),
                     (false, true) => pick("已设置 CURSOR_API_ENDPOINT，新开的终端生效", "CURSOR_API_ENDPOINT is set for new terminals"),
                     (false, false) => pick("已还原 CURSOR_API_ENDPOINT", "CURSOR_API_ENDPOINT is restored"),
                 },

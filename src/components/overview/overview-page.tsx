@@ -340,9 +340,9 @@ export function OverviewPage({ onNavigate, onOpenProxySettings }: {
       path: harness?.harness?.home ?? "", ok: !!harness?.configured,
       detail: harness?.configured && harness.request?.harnessProfile
         ? t("workspace.dataHarnessProfile", { profile: harness.request.harnessProfile }) : t("workspace.dataConfigFile") },
-    { key: "grok", name: "Grok Build", mark: <ClientGlyph client="grok" className="h-4 w-4" />, path: configDir("grok"),
+    { key: "grok", name: "Grok Build CLI", mark: <ClientGlyph client="grok" className="h-4 w-4" />, path: configDir("grok"),
       ok: !!clientConfigs.data?.find((client) => client.targetId === "grok")?.configured, detail: t("workspace.dataConfigFile") },
-    { key: "cursor", name: "Cursor", mark: <ClientGlyph client="cursor" className="h-4 w-4" />,
+    { key: "cursor", name: t("cursor.ide"), mark: <ClientGlyph client="cursor" className="h-4 w-4" />,
       path: cursor.data?.settingsPath ? parentDir(cursor.data.settingsPath) : "",
       ok: !!cursor.data && (cursor.data.ideApplied || cursor.data.cliApplied),
       detail: t(cursor.data && (cursor.data.ideApplied || cursor.data.cliApplied) ? "workspace.dataCursorInjected" : "workspace.dataCursorIdle") },

@@ -117,7 +117,7 @@ pub(super) fn collect(paths: &CodexPaths, english: bool) -> Vec<ClientState> {
         .collect();
     let cursor = cursor_inject::load(&paths.app_data_dir);
     if cursor.ide || cursor_inject::ide::installed() {
-        states.push(ClientState { client: Client::CursorIde, name: "Cursor IDE".into(), on: cursor.ide, detail: None, warn: false });
+        states.push(ClientState { client: Client::CursorIde, name: (if english { "Grok Build desktop" } else { "Grok Build 桌面版" }).into(), on: cursor.ide, detail: None, warn: false });
     }
     if cursor_inject::cli::supported() && (cursor.cli || cursor_inject::cli::installed()) {
         states.push(ClientState { client: Client::CursorCli, name: "cursor-agent CLI".into(), on: cursor.cli, detail: None, warn: false });

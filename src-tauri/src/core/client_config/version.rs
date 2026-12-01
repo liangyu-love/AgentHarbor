@@ -36,7 +36,7 @@ fn candidates() -> Vec<Command> {
     vec![Command::new("claude")]
 }
 
-fn run_with_timeout(command: &mut Command) -> Option<String> {
+pub(super) fn run_with_timeout(command: &mut Command) -> Option<String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

@@ -205,8 +205,13 @@ pub fn applied(path: &Path, proxy_url: &str) -> bool {
     wanted(proxy_url).iter().all(|(key, value)| current(&object, key).as_ref() == Some(value))
 }
 
-/// Quits Cursor IDE (asking it to close first, so it saves its state) and
-/// starts it again so it picks up the proxy.
+/// Cursor's app id on macOS, unchanged since the app became Grok Build: the
+/// name on disk and in the Dock no longer finds it.
+#[cfg(target_os = "macos")]
+const BUNDLE_ID: &str = "com.todesktop.230313mzl4w4u92";
+
+/// Quits Grok Build, formerly Cursor (asking it to close first, so it saves
+/// its state), and starts it again so it picks up the proxy.
 pub fn restart() -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -215,9 +220,15 @@ pub fn restart() -> Result<(), String> {
     }
     #[cfg(target_os = "macos")]
     {
-        let _ = std::process::Command::new("osascript").args(["-e", "quit app \"Cursor\""]).output();
-        std::thread::sleep(std::time::Duration::from_millis(2000));
-        std::process::Command::new("open").args(["-a", "Cursor"]).spawn().map_err(|_| "cursor.errors.restart")?;
+        if crate::platform::process::is_process_running("Cursor") {
+            let quit = format!("tell application id \"{BUNDLE_ID}\" to quit");
+            let _ = std::process::Command::new("osascript").args(["-e", &quit]).output();
+            std::thread::sleep(std::time::Duration::from_millis(2000));
+        }
+        let opened = std::process::Command::new("open").args(["-b", BUNDLE_ID]).status().map_err(|_| "cursor.errors.restart")?;
+        if !opened.success() {
+            return Err("cursor.errors.ideMissing".into());
+        }
         Ok(())
     }
     #[cfg(not(any(windows, target_os = "macos")))]
